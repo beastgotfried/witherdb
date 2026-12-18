@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/beastgotfried/witherdb/internal/postgres"
 )
 
 const (
@@ -45,6 +47,13 @@ func Load(dir string) (Config, error) {
 
 func (c Config) DatabaseURL() string {
 	return os.Getenv("WITHERDB_DATABASE_URL")
+}
+
+func (c Config) ValidateDatabase() error {
+	if c.DatabaseURL() == "" {
+		return nil
+	}
+	return postgres.ValidateURL(c.DatabaseURL())
 }
 
 func Init(dir string) (string, error) {

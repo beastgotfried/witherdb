@@ -47,6 +47,7 @@ func initProject() error {
 
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
 	address := flags.String("address", "", "HTTP listen address")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -57,6 +58,9 @@ func serve(args []string) error {
 	}
 	if *address != "" {
 		cfg.Address = *address
+	}
+	if err := cfg.ValidateDatabase(); err != nil {
+		return err
 	}
 
 	server := httpapi.New(cfg.Address)
