@@ -3,8 +3,11 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"time"
+
+	"github.com/beastgotfried/witherdb/internal/hooks"
 )
 
 type Server struct {
@@ -14,6 +17,8 @@ type Server struct {
 func New(address string) *Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("POST /v1/hooks/pre-tool", preTool)
+	mux.HandleFunc("POST /v1/hooks/post-tool", postTool)
 	return &Server{server: &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 5 * time.Second}}
 }
 
@@ -33,4 +38,27 @@ func healthz(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(healthResponse{Status: "ok"})
+}
+
+func preTool(w http.ResponseWriter, r *http.Request) {
+	input, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeJSON(w, http.StatusOK, hooks.Response{Decision: hooks.Allow, Degraded: true, Reason: "witherDB unavailable; tool continues"})
+		return
+	}
+	if _, err := hooks.ParseEvent(input); err != nil {
+		writeJSON(w, http.StatusOK, hooks.Response{Decision: hooks.Allow, Degraded: true, Reason: "witherDB unavailable; tool continues"})
+		return
+	}
+	writeJSON(w, http.StatusOK, hooks.Response{Decision: hooks.Allow})
+}
+
+func postTool(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "queued"})
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
 }
