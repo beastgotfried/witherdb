@@ -59,5 +59,18 @@ go test ./...
 go run ./cmd/witherdb
 ```
 
-The service currently exposes `GET /healthz`. PostgreSQL schemas, MCP handlers, workflow
-branches, and the tool gateway will follow as separate verified milestones.
+The service currently exposes `GET /healthz`, pre-tool and post-tool hook endpoints, and an MCP stdio server.
+
+## Setup skill
+
+The OS-neutral setup skill is [skills/witherdb-setup/SKILL.md](skills/witherdb-setup/SKILL.md).
+It covers new and old laptops, macOS, Linux, Windows, VMs, containers, local agents, and cloud agents.
+
+## MCP stdio
+
+```bash
+go run ./cmd/witherdb mcp
+```
+
+The MCP server exposes the first `wither_query` and `wither_check_action` tool definitions.
+Persistence and gate decisions follow in later milestones.

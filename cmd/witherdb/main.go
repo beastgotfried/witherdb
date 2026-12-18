@@ -13,6 +13,7 @@ import (
 
 	"github.com/beastgotfried/witherdb/internal/config"
 	"github.com/beastgotfried/witherdb/internal/httpapi"
+	"github.com/beastgotfried/witherdb/internal/mcp"
 )
 
 func main() {
@@ -31,8 +32,10 @@ func run(args []string) error {
 		return initProject()
 	case "serve":
 		return serve(args[1:])
+	case "mcp":
+		return mcp.NewServer().ServeStdio(os.Stdin, os.Stdout)
 	default:
-		return fmt.Errorf("unknown command %q", args[0])
+		return fmt.Errorf("unknown command %q (use init, serve, or mcp)", args[0])
 	}
 }
 
