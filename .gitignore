@@ -1,0 +1,6 @@
+/bin/
+/build/
+*.test
+.env
+.env.*
+!.env.example

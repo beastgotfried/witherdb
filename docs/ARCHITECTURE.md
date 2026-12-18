@@ -1,0 +1,501 @@
+# witherDB Architecture
+
+**Status:** Architecture baseline
+**Last updated:** 2026-12-17
+**Canonical name:** witherDB
+
+This document is the living architecture record for witherDB.
+Update it when a product boundary or technology decision changes.
+
+## 1. Product purpose
+
+witherDB is a memory and dead-end prevention service for AI coding agents.
+
+It helps agents:
+
+- Reuse verified project knowledge.
+- Separate memory between workflows and tasks.
+- Detect stale memories after code changes.
+- Avoid repeating verified failed actions.
+- Promote useful subagent findings safely.
+
+witherDB does not replace Git, CI, tests, or human review.
+
+## 2. System boundary
+
+```text
+Agent host
+  ├── Agent plugin, hook, or adapter
+  ├── MCP connection
+  └── Local witherDB runtime
+          │
+          ├── L1 memory cache
+          ├── Pre-tool gate
+          ├── Worktree watcher
+          ├── File-hash cache
+          └── Event queue
+                  │
+                  ▼
+          Go witherDB service
+                  │
+                  ├── Workflow manager
+                  ├── Branch manager
+                  ├── Memory manager
+                  ├── BM25 query engine
+                  ├── Code index manager
+                  ├── Dead-end gate
+                  ├── Merge controller
+                  ├── Background workers
+                  └── REST, MCP, and telemetry endpoints
+                          │
+                          ▼
+                      PostgreSQL
+```
+
+PostgreSQL is the durable source of truth.
+
+The local runtime reduces latency.
+
+The agent plugin is the user-facing integration.
+
+## 3. Agent integration
+
+witherDB uses a plugin and hook model.
+
+It does not require users to route every tool manually through a proxy.
+
+```text
+Agent session starts
+    ↓
+Plugin ensures the local runtime is available
+    ↓
+Pre-tool hook checks side-effecting actions
+    ↓
+The agent tool runs when allowed
+    ↓
+Post-tool hook records the result
+    ↓
+Session hook flushes events at shutdown
+```
+
+### Integration components
+
+- **MCP server:** Provides explicit memory, branch, query, and reporting tools.
+- **Pre-tool hook:** Checks actions before execution.
+- **Post-tool hook:** Records successful and failed actions.
+- **Subagent hooks:** Create and close child memory branches.
+- **Skill:** Teaches the agent when and how to use witherDB.
+- **Wrapper:** Supports hosts without usable hooks.
+
+MCP provides explicit access.
+
+Hooks provide automatic enforcement.
+
+A skill alone cannot enforce a hard block.
+
+## 4. Runtime lifecycle
+
+```text
+SessionStart
+    ↓
+Register project, workflow, task, agent, and worktree
+    ↓
+Load the local cache
+    ↓
+Process agent requests
+    ├── Query memory
+    ├── Check tool action
+    ├── Record tool result
+    └── Record verified failure
+    ↓
+SubagentStart → fork child branch
+SubagentStop  → close, merge, or drop child branch
+    ↓
+SessionEnd
+    ↓
+Flush important events
+    ↓
+Stop after the idle policy expires
+```
+
+The local runtime remains available during an active session.
+
+During idle time, it waits without a busy loop.
+
+Background workers drain durable event work.
+
+## 5. Memory and workflow model
+
+```text
+Project
+└── Workflow
+    ├── Parent task branch
+    │   ├── Subagent branch A
+    │   └── Subagent branch B
+    └── Promoted verified memories
+```
+
+A branch belongs to a task run, not to a permanent agent identity.
+
+Each branch stores:
+
+- `branch_id`
+- `parent_branch_id`
+- `workflow_id`
+- `task_id`
+- `agent_id`
+- `worktree_id`
+- `fork_seq`
+- `head_seq`
+- `git_commit_sha`
+- `state`
+
+Recommended states are:
+
+```text
+ACTIVE → MERGED
+ACTIVE → DROPPED
+ACTIVE → CANCELLED
+```
+
+A child reads its own records, its parent snapshot, and verified global records.
+
+A child writes only to its own branch.
+
+Only verified records move toward the project branch.
+
+## 6. Memory records
+
+The first record types are:
+
+```text
+EPISODE
+INVARIANT
+SYMBOL_FACT
+FAILURE_RECEIPT
+```
+
+Records may reference:
+
+- Files.
+- Symbols.
+- Imports.
+- Git commits.
+- Content hashes.
+- Action fingerprints.
+- Test results.
+- Verification status.
+
+A failure receipt requires evidence from a failed build, test, linter, reverted edit, or explicit review rejection.
+
+## 7. Code index and AST model
+
+AST is a code index input.
+
+AST is not the memory store.
+
+An AST describes one source file.
+
+A repository index is a graph of files, symbols, imports, and references.
+
+```text
+Repository
+  ↓
+Language parser
+  ↓
+Code facts
+  ├── Files
+  ├── Symbols
+  ├── Definitions
+  ├── Imports
+  └── References
+```
+
+The system uses a shared immutable base index and worktree overlays.
+
+```text
+Shared base index at commit A
+  ├── Worktree A overlay: changed files
+  ├── Worktree B overlay: changed files
+  └── Worktree C overlay: changed files
+```
+
+Each unique file content hash is parsed once.
+
+Identical files across worktrees reuse the same facts.
+
+The system does not parse the entire repository for every subagent.
+
+### AST update flow
+
+```text
+Edit, shell write, checkout, rebase, or merge
+    ↓
+Hook or file watcher detects change
+    ↓
+Compute file hash
+    ↓
+Reuse cached parse or parse the changed file
+    ↓
+Replace the worktree overlay
+    ↓
+Publish a new code-index version
+```
+
+The system uses hooks, file watching, and periodic reconciliation.
+
+This covers writes that bypass agent tools.
+
+AST refresh is asynchronous.
+
+The action gate does not depend on a fresh AST parse.
+
+## 8. Search pipeline
+
+witherDB uses code-aware BM25.
+
+It does not use vector search, SPLADE, embeddings, or HNSW.
+
+```text
+Agent query
+    ↓
+Resolve project, workflow, branch, and worktree
+    ↓
+Apply branch visibility
+    ↓
+Apply code scope from files, symbols, and imports
+    ↓
+Tokenize code-aware terms
+    ↓
+Retrieve BM25 candidates
+    ↓
+Apply file freshness and verification rules
+    ↓
+Return ranked memories with score details
+```
+
+The tokenizer preserves exact forms and splits:
+
+- `camelCase`
+- `snake_case`
+- File paths.
+- Symbols.
+- Error codes.
+- Shell commands.
+
+Go calculates BM25 scores.
+
+PostgreSQL stores durable records and rebuildable search data.
+
+## 9. Action gate
+
+```text
+Proposed tool action
+    ↓
+Local action-cache lookup
+    ↓
+Check action fingerprint and dependency hashes
+    ├── ALLOW
+    ├── SOFT_WARN
+    └── HARD_BLOCK
+```
+
+A `HARD_BLOCK` prevents the proposed tool action from executing.
+
+The agent receives evidence and must choose another action.
+
+An explicit non-empty override reason can bypass one block.
+
+The gate does not block from uncertain AST data.
+
+A cache miss may query the PostgreSQL primary.
+
+A stale or uncertain cache entry cannot produce a confident block.
+
+## 10. Latency model
+
+The common path stays local.
+
+```text
+Agent
+  ↓
+Pre-tool hook
+  ↓
+Local witherDB runtime
+  ↓
+L1 cache
+  ↓
+ALLOW, SOFT_WARN, or HARD_BLOCK
+```
+
+PostgreSQL is used for:
+
+- Cache misses.
+- Durable writes.
+- Branch operations.
+- Merge operations.
+- Read-your-writes queries.
+
+Memory writes return after the required PostgreSQL transaction commits.
+
+Telemetry and enrichment can run asynchronously.
+
+Redis is not part of the architecture.
+
+## 11. PostgreSQL read and write model
+
+The first deployment uses one PostgreSQL instance.
+
+The later scaling model supports a primary and read replicas.
+
+```text
+Writes and safety decisions → Primary
+Search and dashboard reads  → Read replicas when safe
+```
+
+Hard-block checks use the local cache or the primary.
+
+A replica cannot issue a hard block from stale data.
+
+Read-your-writes queries use the primary or a replica that has reached the required position.
+
+## 12. Concurrency model
+
+Go handles concurrent requests with goroutines.
+
+PostgreSQL connection pools apply bounded database concurrency.
+
+Independent search scoring can run in parallel after candidate retrieval.
+
+Each logical operation uses one database snapshot or transaction.
+
+```text
+Search:
+  One PostgreSQL snapshot → parallel Go scoring → deterministic ranking
+
+Write:
+  Validate → one PostgreSQL transaction → cache update
+
+Merge:
+  Target-branch lock → conflict check → one PostgreSQL transaction
+
+Background work:
+  Bounded queues → workers → durable updates
+```
+
+The system limits:
+
+- Active requests.
+- Database connections.
+- File-hash workers.
+- AST parse workers.
+- Background queue size.
+- Concurrent merges.
+
+## 13. Durable data groups
+
+The initial PostgreSQL model contains these logical groups:
+
+```text
+projects
+repositories
+workflows
+branches
+worktrees
+memories
+failure_receipts
+files
+symbols
+code_edges
+memory_scopes
+warning_outcomes
+audit_events
+```
+
+Exact table names remain an implementation decision.
+
+The ownership rules do not change:
+
+- PostgreSQL owns durable state.
+- The local runtime owns temporary acceleration state.
+- The agent owns the final code decision.
+
+## 14. Benchmark architecture
+
+The benchmark compares the same agent and task in controlled conditions.
+
+```text
+Public benchmark task
+    ├── Raw agent baseline
+    └── Agent with complete witherDB workflow
+            ├── Memory retrieval
+            ├── Branch isolation
+            ├── Pre-tool gate
+            ├── Failure recording
+            └── Verified merge
+                    ↓
+             Official evaluator
+```
+
+Priority benchmarks are:
+
+- LongMemCode for BM25 retrieval quality and latency.
+- MemDev-Bench for memory benefit and memory harm.
+- DreamBench-SWE for memory hygiene.
+- CHAINSWE for sequential repository maintenance.
+- SWE-Milestone for persistent workflow DAGs.
+- SWE-EVO for external long-horizon validation.
+
+## 15. Current implementation status
+
+Implemented now:
+
+- Go module.
+- Go HTTP health endpoint.
+- Pure-Go code-aware BM25 index.
+- BM25 unit tests.
+- Basic repository README.
+
+Planned next:
+
+1. PostgreSQL connection and schema boundary.
+2. Project, workflow, task, branch, and worktree records.
+3. Memory write and read operations.
+4. MCP server.
+5. Pre-tool and post-tool adapter contract.
+6. Failure receipts and action fingerprints.
+7. File-hash freshness checks.
+8. AST-derived code index.
+9. Branch merge and conflict handling.
+10. Benchmark adapters.
+11. Web control plane.
+12. Containerized deployment.
+
+## 16. Architecture invariants
+
+- PostgreSQL is the durable source of truth.
+- A branch belongs to a task run.
+- Child branches write privately.
+- Only verified memories move upward.
+- A hard block prevents tool execution.
+- A stale memory cannot create a hard block.
+- AST facts improve scope but do not define memory truth.
+- Local caches can disappear and rebuild.
+- Background workers never block the action gate.
+- Every reported benchmark number has a reproducible run record.
+
+## 17. Open decisions
+
+These decisions remain open:
+
+- Exact PostgreSQL schema.
+- Exact MCP transport configuration.
+- Supported agent hook adapters.
+- Language parser set and parser library.
+- Memory promotion policy.
+- Branch merge conflict policy.
+- Cache invalidation protocol.
+- Read-replica rollout.
+- Container deployment format.
+
+Record each decision in this document before implementation changes the boundary.
