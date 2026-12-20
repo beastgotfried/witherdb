@@ -321,7 +321,7 @@ func TestPreToolSaturationFailsOpen(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("first request did not start")
 	}
-	for _, path := range []string{"sessions/start", "sessions/end", "hooks/post-tool"} {
+	for _, path := range []string{"sessions/start", "sessions/end", "hooks/post-tool", "agent"} {
 		if res := call(path, nil); res.Code != http.StatusServiceUnavailable {
 			t.Fatalf("%s got %d", path, res.Code)
 		}

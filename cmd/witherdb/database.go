@@ -12,6 +12,7 @@ import (
 
 	"github.com/beastgotfried/witherdb/internal/app"
 	"github.com/beastgotfried/witherdb/internal/cleanup"
+	"github.com/beastgotfried/witherdb/internal/mcp"
 	"github.com/beastgotfried/witherdb/internal/postgres"
 )
 
@@ -106,7 +107,29 @@ func setup(ctx context.Context, args []string) error {
 	return out.Encode(map[string]any{"database": "connected", "project": p, "schema_version": versions[len(versions)-1].Version})
 }
 
+func serveMCP() error {
+	db, err := postgres.Pool(os.Getenv("WITHERDB_DATABASE_URL"))
+	if err != nil {
+		return mcp.NewServer().ServeStdio(os.Stdin, os.Stdout)
+	}
+	defer db.Close()
+	service := app.New(db)
+	server := mcp.Server{Call: func(ctx context.Context, op string, data json.RawMessage) (any, error) {
+		return dispatch(ctx, service, op, data)
+	}}
+	return server.ServeStdio(os.Stdin, os.Stdout)
+}
+
 func operation(ctx context.Context, op string, data json.RawMessage) (any, error) {
+	db, err := connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return dispatch(ctx, app.New(db), op, data)
+}
+
+func dispatch(ctx context.Context, service *app.Service, op string, data json.RawMessage) (any, error) {
 	var q app.Request
 	if err := json.Unmarshal(data, &q); err != nil {
 		return nil, errors.New("invalid arguments")
@@ -121,10 +144,12 @@ func operation(ctx context.Context, op string, data json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	db, err := connect(ctx)
-	if err != nil {
-		return nil, err
+	if host, session, run := os.Getenv("WITHERDB_HOST"), os.Getenv("WITHERDB_SESSION_ID"), os.Getenv("WITHERDB_RUN_ID"); host != "" || session != "" || run != "" {
+		branch, err := service.SessionBranch(ctx, p, host, session, run)
+		if err != nil {
+			return nil, err
+		}
+		q.Branch = branch
 	}
-	defer db.Close()
-	return app.New(db).Call(ctx, p, op, q)
+	return service.Call(ctx, p, op, q)
 }

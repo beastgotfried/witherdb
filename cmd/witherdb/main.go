@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,7 +17,6 @@ import (
 	"github.com/beastgotfried/witherdb/internal/daemon"
 	"github.com/beastgotfried/witherdb/internal/httpapi"
 	"github.com/beastgotfried/witherdb/internal/integration"
-	"github.com/beastgotfried/witherdb/internal/mcp"
 )
 
 func main() {
@@ -65,12 +65,12 @@ func run(args []string) error {
 		if len(args) != 1 {
 			return errors.New("usage: witherdb mcp")
 		}
-		return (&mcp.Server{Call: operation}).ServeStdio(os.Stdin, os.Stdout)
+		return serveMCP()
 	case "daemon":
 		return daemonCommand(args[1:])
 	case "help", "-h", "--help":
 		fmt.Print(cli.Usage())
-		fmt.Println("  daemon start|status|stop|run\n  serve [--address ADDRESS]\n  project add [directory]\n  cleanup [--days N] [--limit N] [--apply]\n  integration list|install|status|uninstall [HOST] [--dir PATH] [--dry-run]\n  hook HOST PHASE")
+		fmt.Println("  daemon start|status|stats|stop|run\n  serve [--address ADDRESS]\n  project add [directory]\n  cleanup [--days N] [--limit N] [--apply]\n  integration list|install|status|uninstall [HOST] [--dir PATH] [--dry-run]\n  hook HOST PHASE")
 		return nil
 	default:
 		return cli.Run(context.Background(), args, os.Stdin, os.Stdout, operation)
@@ -79,12 +79,12 @@ func run(args []string) error {
 
 func daemonCommand(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: witherdb daemon start|status|stop|run")
+		return errors.New("usage: witherdb daemon start|status|stats|stop|run")
 	}
 	switch args[0] {
-	case "start", "status", "stop", "run":
+	case "start", "status", "stats", "stop", "run":
 	default:
-		return errors.New("usage: witherdb daemon start|status|stop|run")
+		return errors.New("usage: witherdb daemon start|status|stats|stop|run")
 	}
 	dir, err := daemon.RuntimeDir()
 	if err != nil {
@@ -99,6 +99,12 @@ func daemonCommand(args []string) error {
 			return err
 		}
 		fmt.Printf("witherd running at http://%s\n", address)
+	case "stats":
+		stats, err := daemon.Stats(ctx, dir)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(stats)
 	case "status":
 		address, err := daemon.Status(ctx, dir)
 		if errors.Is(err, daemon.ErrNotRunning) {

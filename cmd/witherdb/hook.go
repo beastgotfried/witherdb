@@ -37,7 +37,7 @@ func hook(args []string, in io.Reader, out io.Writer) error {
 	if decision.Degraded {
 		fmt.Fprintln(os.Stderr, "witherDB: GATE_UNAVAILABLE")
 	} else if decision.Evidence != "" {
-		decision.Reason += "; evidence: " + decision.Evidence
+		decision.Reason += "; receipt: " + decision.ReceiptID + "; evidence: " + decision.Evidence
 	}
 	return integration.Respond(host, phase, decision, out)
 }

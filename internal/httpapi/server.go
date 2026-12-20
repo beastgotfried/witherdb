@@ -45,6 +45,10 @@ type API struct {
 	leases   leaseRegistry
 	runs     [256]sync.Mutex
 	observed atomic.Uint64
+	degraded atomic.Uint64
+	overload atomic.Uint64
+	denied   atomic.Uint64
+	warnings atomic.Uint64
 	service  *app.Service
 	refresh  func(app.Project)
 }
@@ -89,12 +93,27 @@ func (a *API) registerHooks(mux *http.ServeMux) {
 }
 
 type Stats struct {
-	LiveLeases int    `json:"live_leases"`
-	Observed   uint64 `json:"observed"`
+	LiveLeases  int    `json:"live_leases"`
+	Observed    uint64 `json:"observed"`
+	Degraded    uint64 `json:"degraded"`
+	Overload    uint64 `json:"overloaded"`
+	Denied      uint64 `json:"hard_blocks"`
+	Warnings    uint64 `json:"soft_warnings"`
+	CacheHits   uint64 `json:"cache_hits"`
+	CacheMisses uint64 `json:"cache_misses"`
+	PoolBusy    int    `json:"pool_in_use"`
+	PoolWaits   int64  `json:"pool_waits"`
 }
 
 func (a *API) Stats() Stats {
-	return Stats{LiveLeases: a.leases.live(), Observed: a.observed.Load()}
+	v := Stats{LiveLeases: a.leases.live(), Observed: a.observed.Load(), Overload: a.overload.Load(), Degraded: a.degraded.Load(), Denied: a.denied.Load(), Warnings: a.warnings.Load()}
+	if a.service != nil {
+		v.CacheHits, v.CacheMisses = a.service.CacheStats()
+		db := a.service.DB.Stats()
+		v.PoolBusy = db.InUse
+		v.PoolWaits = db.WaitCount
+	}
+	return v
 }
 
 func healthz(w http.ResponseWriter, _ *http.Request) {
@@ -109,6 +128,7 @@ func (a *API) bounded(next http.HandlerFunc) http.HandlerFunc {
 			next(w, r)
 		default:
 			// Do not drain a slow request body before the overload response.
+			a.overload.Add(1)
 			w.Header().Set("Connection", "close")
 			if r.URL.Path == "/v1/hooks/pre-tool" {
 				degraded(w, "overloaded")

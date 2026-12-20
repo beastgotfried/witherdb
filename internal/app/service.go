@@ -17,7 +17,8 @@ import (
 
 type Service struct {
 	postgres.Store
-	cache receiptCache
+	receipts cache[gate.Receipt]
+	queries  cache[ranking]
 }
 
 type Request struct {
@@ -99,6 +100,10 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 	switch op {
 	case "branches":
 		return s.Branches(ctx, p.ID)
+	case "sessions":
+		return s.sessions(ctx, p, q.Limit)
+	case "override":
+		return s.authorize(ctx, p, q)
 	case "fork":
 		return s.Fork(ctx, p.ID, p.Branch, q.Name, q.Workflow)
 	case "drop", "merge", "diff":

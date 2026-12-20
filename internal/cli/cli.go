@@ -30,6 +30,8 @@ type command struct {
 }
 
 var commands = []command{
+	{"session list", "sessions", "session list [--limit N]", nil, []string{"limit"}, nil},
+	{"override", "override", "override RECEIPT_ID --override-reason REASON", []string{"receipt_id"}, []string{"override-reason"}, []string{"override_reason"}},
 	{"branch list", "branches", "branch list", nil, nil, nil},
 	{"branch fork", "fork", "branch fork NAME [--workflow W]", []string{"name"}, []string{"workflow"}, nil},
 	{"branch merge", "merge", "branch merge NAME", []string{"name"}, nil, nil},
@@ -41,7 +43,7 @@ var commands = []command{
 	{"query", "query", "query QUERY [--file PATH ...] [--symbol SYMBOL ...] [--line N] [--column N] [--limit N] [--as-of N]", []string{"query"}, []string{"file", "symbol", "line", "column", "limit", "as-of"}, nil},
 	{"check", "check_action", "check ACTION [--file PATH ...] [--override-reason REASON] [--kind CMD|EDIT|MIGRATION|DEPLOY]", []string{"action"}, []string{"file", "override-reason", "kind"}, nil},
 	{"record", "record", "record ACTION --exit-code N [--file PATH ...] [--evidence TEXT] [--event-id ID] [--kind CMD|EDIT|MIGRATION|DEPLOY] [--tool test|build|lint]", []string{"action"}, []string{"exit-code", "file", "evidence", "event-id", "kind", "tool"}, []string{"exit_code"}},
-	{"reject", "reject", "reject ACTION --evidence TEXT [--file PATH ...]", []string{"action"}, []string{"evidence", "file"}, []string{"evidence"}},
+	{"reject", "reject", "reject ACTION --evidence TEXT [--file PATH ...] [--kind CMD|EDIT|MIGRATION|DEPLOY]", []string{"action"}, []string{"evidence", "file", "kind"}, []string{"evidence"}},
 	{"feedback", "report_warn_outcome", "feedback RECEIPT_ID OUTCOME", []string{"receipt_id", "outcome"}, nil, nil},
 	{"stats", "stats", "stats", nil, nil, nil},
 	{"events", "events", "events [--limit N]", nil, []string{"limit"}, nil},
@@ -98,7 +100,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out io.Writer, call f
 		} else {
 			name = "branch " + name
 		}
-	case "branch", "memory", "index":
+	case "branch", "memory", "index", "session":
 		if len(args) == 0 || (len(args) == 1 && isHelp(args[0])) {
 			return groupHelp(out, name)
 		}

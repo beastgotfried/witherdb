@@ -46,6 +46,8 @@ func TestOperationRequests(t *testing.T) {
 		fields    string
 	}{
 		{[]string{"branch", "list"}, "branches", `{}`},
+		{[]string{"session", "list", "--limit", "3"}, "sessions", `{"limit":3}`},
+		{[]string{"override", "abc", "--override-reason", "new service"}, "override", `{"receipt_id":"abc","override_reason":"new service"}`},
 		{[]string{"branch", "fork", "task", "--branch", "parent", "--workflow", "work"}, "fork", `{"name":"task","branch":"parent","workflow":"work"}`},
 		{[]string{"branch", "merge", "task", "--branch=parent"}, "merge", `{"name":"task","branch":"parent"}`},
 		{[]string{"branch", "drop", "task"}, "drop", `{"name":"task"}`},

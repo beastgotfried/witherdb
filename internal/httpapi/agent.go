@@ -22,6 +22,12 @@ func (a *API) Enable(service *app.Service, refresh func(app.Project)) {
 
 func (a *API) agent(w http.ResponseWriter, r *http.Request) {
 	var input app.AgentEvent
+	failed := true
+	defer func() {
+		if failed {
+			a.degraded.Add(1)
+		}
+	}()
 	if a.service == nil {
 		degraded(w, "GATE_UNAVAILABLE")
 		return
@@ -49,6 +55,13 @@ func (a *API) agent(w http.ResponseWriter, r *http.Request) {
 	if err != nil || ctx.Err() != nil {
 		degraded(w, "GATE_UNAVAILABLE")
 		return
+	}
+	failed = response.Degraded
+	switch response.Decision {
+	case hooks.HardBlock:
+		a.denied.Add(1)
+	case hooks.SoftWarn:
+		a.warnings.Add(1)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

@@ -53,7 +53,7 @@ func TestCompiledHooksAndExec(t *testing.T) {
 	if b, err := exec.CommandContext(ctx, "go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %s %v", b, err)
 	}
-	env := append(os.Environ(), "WITHERDB_DATABASE_URL="+u.String(), "WITHERDB_RUNTIME_DIR="+filepath.Join(dir, "runtime"), "WITHERDB_RETENTION_DAYS=", "WITHERDB_BRANCH=main")
+	env := append(os.Environ(), "WITHERDB_DATABASE_URL="+u.String(), "WITHERDB_RUNTIME_DIR="+filepath.Join(dir, "runtime"), "WITHERDB_RETENTION_DAYS=", "WITHERDB_BRANCH=main", "WITHERDB_SESSION_ID=", "WITHERDB_HOST=", "WITHERDB_RUN_ID=")
 	invoke := func(status int, stdin string, argv ...string) string {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, binary, argv...)
@@ -104,6 +104,21 @@ func TestCompiledHooksAndExec(t *testing.T) {
 	if !strings.Contains(call("pre", "second", nil), `"permissionDecision":"deny"`) {
 		t.Fatal("missing denial")
 	}
+	stats := invoke(0, "", "daemon", "stats")
+	if !strings.Contains(stats, `"hard_blocks":1`) || !strings.Contains(stats, `"observed":2`) {
+		t.Fatal(stats)
+	}
+	sessions := invoke(0, "", "session", "list")
+	var runs []struct{ Branch string }
+	if json.Unmarshal([]byte(sessions), &runs) != nil || len(runs) != 1 || runs[0].Branch == "" {
+		t.Fatal(sessions)
+	}
+	env = append(env, "WITHERDB_HOST=claude", "WITHERDB_SESSION_ID=s", "WITHERDB_RUN_ID=")
+	result := invoke(0, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wither_stats","arguments":{}}}`, "mcp")
+	if !strings.Contains(result, runs[0].Branch) {
+		t.Fatalf("MCP missed host branch: %s", result)
+	}
+	env = env[:len(env)-3]
 	invoke(0, "", "daemon", "stop")
 	invoke(0, "", "daemon", "start")
 	if !strings.Contains(call("pre", "retry", nil), `"permissionDecision":"deny"`) {

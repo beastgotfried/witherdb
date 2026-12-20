@@ -66,6 +66,52 @@ func TestHostSession(t *testing.T) {
 	tool(a, "failure", "1", &fail, hooks.Allow, "a.go")
 	tool(a, "failure", "1", &fail, hooks.Allow, "a.go")
 	tool(a, "pre", "2", nil, hooks.HardBlock, "a.go")
+	sessions, err := s.sessions(ctx, p, 10)
+	if err != nil || len(sessions) != 3 {
+		t.Fatal(sessions, err)
+	}
+	if branch, err := s.SessionBranch(ctx, p, "claude", "root", "a"); err != nil || branch != a.Branch {
+		t.Fatal("session mapping", branch, err)
+	}
+	var receipt string
+	if err := s.DB.QueryRowContext(ctx, "SELECT event_id FROM failure_receipts").Scan(&receipt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Call(ctx, b, "override", Request{ReceiptID: receipt, Override: "other"}); err == nil {
+		t.Fatal("sibling override")
+	}
+	if _, err := s.Call(ctx, a, "override", Request{ReceiptID: receipt, Override: "new environment"}); err != nil {
+		t.Fatal(err)
+	}
+	const retries = 8
+	results := make(chan hooks.Response, retries)
+	for i := 0; i < retries; i++ {
+		go func() {
+			check := Request{Action: "go test ./...", Kind: "CMD", Files: []string{"a.go"}, Observed: true, Host: "claude", EventID: randomID()}
+			d, err := s.check(ctx, a, check)
+			if err != nil {
+				t.Error(err)
+			}
+			results <- d
+		}()
+	}
+	allows := 0
+	for i := 0; i < retries; i++ {
+		switch d := <-results; d.Decision {
+		case hooks.Allow:
+			if d.Degraded {
+				t.Error("unexpected degraded result")
+			}
+			allows++
+		case hooks.HardBlock:
+		default:
+			t.Error(d)
+		}
+	}
+	if allows != 1 {
+		t.Fatalf("one-time override allowed %d actions", allows)
+	}
+	tool(a, "pre", "next", nil, hooks.HardBlock, "a.go")
 	tool(a, "pre", "3", nil, hooks.SoftWarn)
 	tool(a, "pre", "4", nil, hooks.SoftWarn, "b.go")
 	tool(b, "pre", "5", nil, hooks.Allow, "a.go")

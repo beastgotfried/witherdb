@@ -3,61 +3,107 @@ package app
 import (
 	"container/list"
 	"context"
-	"strconv"
+	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/beastgotfried/witherdb/internal/gate"
 	"golang.org/x/sync/singleflight"
 )
 
-type receiptCache struct {
-	mu      sync.Mutex
-	entries map[string]*list.Element
-	lru     list.List
-	loads   singleflight.Group
+const cacheBytes = 8 << 20
+
+type cache[T any] struct {
+	mu           sync.Mutex
+	entries      map[string]*list.Element
+	lru          list.List
+	bytes        int
+	hits, misses atomic.Uint64
+	loads        singleflight.Group
 }
 
-type cachedReceipt struct {
+type entry struct {
 	key     string
-	receipt gate.Receipt
+	data    []byte
 	expires time.Time
 }
 
-func (c *receiptCache) get(key string) (gate.Receipt, bool) {
+func (c *cache[T]) remove(e *list.Element) {
+	v := e.Value.(entry)
+	c.lru.Remove(e)
+	delete(c.entries, v.key)
+	c.bytes -= len(v.key) + len(v.data)
+}
+
+func (c *cache[T]) get(key string) []byte {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if e := c.entries[key]; e != nil {
-		v := e.Value.(cachedReceipt)
+		v := e.Value.(entry)
 		if time.Now().Before(v.expires) {
 			c.lru.MoveToFront(e)
-			return v.receipt, true
+			return v.data
 		}
-		c.lru.Remove(e)
-		delete(c.entries, key)
+		c.remove(e)
 	}
-	return gate.Receipt{}, false
+	return nil
 }
 
-func (c *receiptCache) put(key string, r gate.Receipt) {
+func (c *cache[T]) put(key string, data []byte, ttl time.Duration) {
+	size := len(key) + len(data)
+	if size > cacheBytes/4 {
+		return
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
 		c.entries = make(map[string]*list.Element)
 	}
 	if e := c.entries[key]; e != nil {
-		c.lru.Remove(e)
+		c.remove(e)
 	}
-	if c.lru.Len() >= 1024 {
-		old := c.lru.Back()
-		delete(c.entries, old.Value.(cachedReceipt).key)
-		c.lru.Remove(old)
+	for c.lru.Len() >= 1024 || c.bytes+size > cacheBytes {
+		c.remove(c.lru.Back())
 	}
-	ttl := time.Minute
-	if r.ID == "" {
-		ttl = 250 * time.Millisecond
+	c.bytes += size
+	c.entries[key] = c.lru.PushFront(entry{key, data, time.Now().Add(ttl)})
+}
+
+// Cache immutable bytes. Each caller must apply its own worktree freshness check.
+func (c *cache[T]) load(ctx context.Context, key string, fetch func() (T, time.Duration, error)) (T, error) {
+	var value T
+	data := c.get(key)
+	if data == nil {
+		c.misses.Add(1)
+		ch := c.loads.DoChan(key, func() (any, error) {
+			if d := c.get(key); d != nil {
+				return d, nil
+			}
+			v, ttl, err := fetch()
+			if err != nil {
+				return nil, err
+			}
+			b, err := json.Marshal(v)
+			if err == nil {
+				c.put(key, b, ttl)
+			}
+			return b, err
+		})
+		select {
+		case <-ctx.Done():
+			return value, ctx.Err()
+		case result := <-ch:
+			if result.Err != nil {
+				return value, result.Err
+			}
+			data = result.Val.([]byte)
+		}
+	} else {
+		c.hits.Add(1)
 	}
-	c.entries[key] = c.lru.PushFront(cachedReceipt{key, r, time.Now().Add(ttl)})
+	err := json.Unmarshal(data, &value)
+	return value, err
 }
 
 func (s *Service) currentReceipt(ctx context.Context, p Project, fp string) (gate.Receipt, int64, error) {
@@ -65,27 +111,18 @@ func (s *Service) currentReceipt(ctx context.Context, p Project, fp string) (gat
 	if err := s.DB.QueryRowContext(ctx, `SELECT head_seq FROM branches WHERE project_id=$1 AND name=$2 AND state='ACTIVE'`, p.ID, p.Branch).Scan(&epoch); err != nil {
 		return gate.Receipt{}, 0, err
 	}
-	key := p.ID + "\x00" + p.Branch + "\x00" + strconv.FormatInt(epoch, 10) + "\x00" + fp
-	if r, ok := s.cache.get(key); ok {
-		return r, epoch, nil
-	}
-	ch := s.cache.loads.DoChan(key, func() (any, error) {
-		if r, ok := s.cache.get(key); ok {
-			return r, nil
-		}
+	key, _ := json.Marshal([]any{p.ID, p.Branch, epoch, fp})
+	r, err := s.receipts.load(ctx, string(key), func() (gate.Receipt, time.Duration, error) {
 		r, err := s.receipt(ctx, p, fp)
-		if err == nil {
-			s.cache.put(key, r)
+		ttl := time.Minute
+		if r.ID == "" {
+			ttl = 250 * time.Millisecond
 		}
-		return r, err
+		return r, ttl, err
 	})
-	select {
-	case <-ctx.Done():
-		return gate.Receipt{}, 0, ctx.Err()
-	case result := <-ch:
-		if result.Err != nil {
-			return gate.Receipt{}, 0, result.Err
-		}
-		return result.Val.(gate.Receipt), epoch, nil
-	}
+	return r, epoch, err
+}
+
+func (s *Service) CacheStats() (uint64, uint64) {
+	return s.receipts.hits.Load() + s.queries.hits.Load(), s.receipts.misses.Load() + s.queries.misses.Load()
 }

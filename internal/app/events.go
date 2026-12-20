@@ -71,12 +71,12 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		}
 		result = "rejected"
 	}
-	verification := q.Tool == "test" || q.Tool == "build" || q.Tool == "lint"
+	verification := q.Observed && (q.Tool == "test" || q.Tool == "build" || q.Tool == "lint")
 	failure := rejected || (verification && q.ExitCode != nil && *q.ExitCode != 0)
 	evidence := ""
-	if failure {
+	if failure || !q.Observed {
 		evidence = gate.Redact(q.Evidence, 512)
-		if evidence == "" && q.ExitCode != nil {
+		if evidence == "" && q.ExitCode != nil && failure {
 			evidence = fmt.Sprintf("%s exited with status %d", q.Tool, *q.ExitCode)
 		}
 	}
@@ -145,7 +145,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 	if failure {
 		tier = "protected"
 	}
-	payload := map[string]any{"action_fp": fp, "kind": q.Kind, "result": result, "exit_code": q.ExitCode, "tool": gate.Redact(q.Tool, 128), "dependencies": files, "evidence": evidence}
+	payload := map[string]any{"action_fp": fp, "kind": q.Kind, "result": result, "observed": q.Observed, "exit_code": q.ExitCode, "tool": gate.Redact(q.Tool, 128), "dependencies": files, "evidence": evidence}
 	if err := event(ctx, tx, p, q, id, "tool_result", tier, payload); err != nil {
 		return Recorded{}, err
 	}
@@ -264,6 +264,16 @@ func (s *Service) check(ctx context.Context, p Project, q Request) (hooks.Respon
 		var head int64
 		if err := tx.QueryRowContext(ctx, `SELECT head_seq FROM branches WHERE project_id=$1 AND name=$2 AND state='ACTIVE' FOR SHARE`, p.ID, p.Branch).Scan(&head); err != nil || head != epoch {
 			return Unavailable(), nil
+		}
+		if decision.Decision == hooks.HardBlock && q.Observed && q.Host != "exec" {
+			err := tx.QueryRowContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3 AND receipt_id=$4 AND expires_at>clock_timestamp() RETURNING reason`, p.ID, p.Branch, p.Root, rec.ID).Scan(&q.Override)
+			if err == nil {
+				decision.Decision = hooks.Allow
+				decision.Reason = "one-time override"
+				files = rec.Files
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return hooks.Response{}, err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE failure_receipts SET hits=hits+1 WHERE project_id=$1 AND event_id=$2`, p.ID, rec.ID); err != nil {
 			return hooks.Response{}, err

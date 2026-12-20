@@ -118,6 +118,11 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 		return p, err
 	}
 	if !wasOpen || priorLease != lease {
+		if priorLease != "" {
+			if _, err = tx.ExecContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3`, p.ID, p.Branch, p.Root); err != nil {
+				return p, err
+			}
+		}
 		if err = event(ctx, tx, p, Request{Host: a.Host, SessionID: a.Event.SessionID}, randomID(), "session_start", "operational", map[string]string{"parent": parent}); err != nil {
 			return p, err
 		}
@@ -136,6 +141,9 @@ func (s *Service) RenewRun(ctx context.Context, p Project, lease string) (bool, 
 }
 
 func (s *Service) ExpireRuns(ctx context.Context) error {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM hook_overrides WHERE ctid IN (SELECT ctid FROM hook_overrides WHERE expires_at<=clock_timestamp() LIMIT 1024 FOR UPDATE SKIP LOCKED)`); err != nil {
+		return err
+	}
 	_, err := s.DB.ExecContext(ctx, `WITH expired AS (SELECT ctid FROM agent_sessions WHERE ended_at IS NULL AND expires_at<=clock_timestamp() ORDER BY expires_at LIMIT 1024 FOR UPDATE SKIP LOCKED)
  UPDATE agent_sessions SET ended_at=expires_at WHERE ctid IN (SELECT ctid FROM expired)`)
 	return err
@@ -164,6 +172,9 @@ func (s *Service) EndRun(ctx context.Context, p Project, a AgentEvent, lease str
 		return err
 	}
 	if n, _ := row.RowsAffected(); n > 0 {
+		if _, err = tx.ExecContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3`, p.ID, p.Branch, p.Root); err != nil {
+			return err
+		}
 		if err = event(ctx, tx, p, Request{Host: a.Host, SessionID: a.Event.SessionID}, randomID(), "session_end", "operational", map[string]string{"branch": p.Branch}); err != nil {
 			return err
 		}

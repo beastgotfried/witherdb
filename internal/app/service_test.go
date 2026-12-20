@@ -87,7 +87,10 @@ func TestWorkflow(t *testing.T) {
 	}
 	call("verify", Request{Branch: "a", Key: note.Key})
 	fail, pass := 1, 0
-	action := Request{Branch: "a", Action: "go test ./...", Files: note.Files, Evidence: "TS2345", Tool: "test", ExitCode: &fail, EventID: "e1"}
+	action := Request{Source: "exec", Branch: "a", Action: "go test ./...", Files: note.Files, Evidence: "TS2345", Tool: "test", ExitCode: &fail, EventID: "e1"}
+	if call("check_action", action).(hooks.Response).Decision != hooks.Allow {
+		t.Fatal("first attempt denied")
+	}
 	if call("record", action).(Recorded).ReceiptID != "e1" || !call("record", action).(Recorded).Duplicate {
 		t.Fatal("receipt replay")
 	}
@@ -125,6 +128,9 @@ func TestWorkflow(t *testing.T) {
 	decision(action, hooks.HardBlock)
 	action.EventID = "pass"
 	action.ExitCode = &pass
+	action.Override = "verification retry"
+	decision(action, hooks.Allow)
+	action.Override = ""
 	call("record", action)
 	decision(action, hooks.Allow)
 	events, _ := json.Marshal(call("events", Request{Branch: "a"}))
@@ -133,8 +139,66 @@ func TestWorkflow(t *testing.T) {
 	}
 }
 
+func TestQueryCacheRechecksWorktreeAndBranch(t *testing.T) {
+	ctx, s, p := fixture(t)
+	if _, err := s.Fork(ctx, p.ID, "main", "task", ""); err != nil {
+		t.Fatal(err)
+	}
+	p.Branch = "task"
+	path := filepath.Join(p.Root, "x.go")
+	put := func(value string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := New(s.DB).Call(ctx, p, "put", Request{Key: "k", Text: value, Files: []string{"x.go"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	query := func(want string) {
+		t.Helper()
+		v, err := s.Call(ctx, p, "query", Request{Query: "example"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms := v.(Results).Matches
+		if want == "" {
+			if len(ms) != 0 {
+				t.Fatal(ms)
+			}
+			return
+		}
+		if len(ms) != 1 || !strings.Contains(ms[0].Text, want) {
+			t.Fatal(ms)
+		}
+		ms[0].Files["x.go"] = "caller mutation"
+	}
+	put("example first")
+	query("first")
+	query("first")
+	if h, m := s.CacheStats(); h != 1 || m != 1 {
+		t.Fatal(h, m)
+	}
+	if err := os.WriteFile(path, []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	query("")
+	put("example second")
+	query("second")
+	if err := s.Drop(ctx, p.ID, p.Branch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Call(ctx, p, "query", Request{Query: "example"}); err == nil {
+		t.Fatal("cached results from a dropped branch")
+	}
+}
+
 func TestObservationIsNotProof(t *testing.T) {
 	ctx, s, p := fixture(t)
+	code := 1
+	if result, err := s.Call(ctx, p, "record", Request{Tool: "test", Action: "go test", ExitCode: &code}); err != nil || result.(Recorded).ReceiptID != "" {
+		t.Fatal("unobserved exit produced a receipt", result, err)
+	}
 	for _, q := range []Request{{Action: "read", Failed: true, Tool: "read"}, {Action: "no result", Tool: "test"}} {
 		v, err := s.Call(ctx, p, "record", q)
 		if err != nil || v.(Recorded).ReceiptID != "" {

@@ -15,7 +15,7 @@ import (
 
 func TestDaemonCommandUsage(t *testing.T) {
 	for _, args := range [][]string{{"daemon"}, {"daemon", "unknown"}, {"daemon", "start", "extra"}} {
-		if err := run(args); err == nil || !strings.Contains(err.Error(), "daemon start|status|stop|run") {
+		if err := run(args); err == nil || !strings.Contains(err.Error(), "daemon start|status|stats|stop|run") {
 			t.Fatalf("run(%v) = %v", args, err)
 		}
 	}

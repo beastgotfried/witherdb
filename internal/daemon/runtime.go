@@ -98,31 +98,55 @@ func attach(parent context.Context, api *httpapi.API, raw string) func() {
 }
 
 func Send(ctx context.Context, dir string, input app.AgentEvent) (hooks.Response, error) {
-	if err := prepareDir(dir); err != nil {
-		return app.Unavailable(), err
-	}
-	record, err := readInstance(dir)
-	if err != nil {
-		return app.Unavailable(), err
-	}
-	lock, free, err := ownerLock(dir)
-	if err != nil {
-		return app.Unavailable(), err
-	}
-	if free {
-		lock.Close()
-		return app.Unavailable(), ErrNotRunning
-	}
-	if err := control(ctx, record, http.MethodGet, "/_witherd/status"); err != nil {
-		return app.Unavailable(), err
-	}
 	body, err := json.Marshal(input)
 	if err != nil || len(body) > 1<<20 {
 		return app.Unavailable(), errors.New("invalid event")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+record.Address+"/v1/agent", bytes.NewReader(body))
+	data, err := request(ctx, dir, http.MethodPost, "/v1/agent", body)
 	if err != nil {
 		return app.Unavailable(), err
+	}
+	d, err := hooks.ParseResponse(data)
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	return d, nil
+}
+
+func Stats(ctx context.Context, dir string) (httpapi.Stats, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var stats httpapi.Stats
+	data, err := request(ctx, dir, http.MethodGet, "/_witherd/stats", nil)
+	if err != nil {
+		return stats, err
+	}
+	err = json.Unmarshal(data, &stats)
+	return stats, err
+}
+
+func request(ctx context.Context, dir, method, path string, body []byte) ([]byte, error) {
+	if err := prepareDir(dir); err != nil {
+		return nil, err
+	}
+	record, err := readInstance(dir)
+	if err != nil {
+		return nil, err
+	}
+	lock, free, err := ownerLock(dir)
+	if err != nil {
+		return nil, err
+	}
+	if free {
+		lock.Close()
+		return nil, ErrNotRunning
+	}
+	if err := control(ctx, record, http.MethodGet, "/_witherd/status"); err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://"+record.Address+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+record.Secret)
 	req.Header.Set("Content-Type", "application/json")
@@ -131,16 +155,16 @@ func Send(ctx context.Context, dir string, input app.AgentEvent) (hooks.Response
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return app.Unavailable(), err
+		return nil, err
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 16385))
 	if err != nil || res.StatusCode != http.StatusOK || res.Header.Get("Witherd-Instance") != record.marker() {
-		return app.Unavailable(), ErrNotRunning
+		return nil, ErrNotRunning
 	}
-	d, err := hooks.ParseResponse(data)
-	if err != nil {
-		return app.Unavailable(), err
+
+	if len(data) > 16384 {
+		return nil, errors.New("oversized response")
 	}
-	return d, nil
+	return data, nil
 }
