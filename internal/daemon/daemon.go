@@ -414,6 +414,8 @@ func Run(ctx context.Context, dir string) error {
 	}
 	record := instance{Address: listener.Addr().String(), Secret: hex.EncodeToString(secret)}
 	api := httpapi.NewDaemonAPI(record.Secret)
+	closeRuntime := attach(ctx, api, os.Getenv("WITHERDB_DATABASE_URL"))
+	defer closeRuntime()
 	stop := make(chan struct{}, 1)
 	mux := http.NewServeMux()
 	protected := func(w http.ResponseWriter, r *http.Request) bool {
@@ -446,7 +448,13 @@ func Run(ctx context.Context, dir string) error {
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(api.Stats())
 	})
-	mux.Handle("/", api.Handler())
+	handler := api.Handler()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/agent" && !protected(w, r) {
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
 	if err := publish(dir, record); err != nil {
 		return err

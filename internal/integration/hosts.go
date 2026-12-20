@@ -36,6 +36,11 @@ func (h hostSpec) path(home string) string {
 	return filepath.Join(home, filepath.FromSlash(h.directory))
 }
 
+func Supports(name, phase string) bool {
+	h, err := host(name)
+	return err == nil && validPhase(h, phase)
+}
+
 func validPhase(h hostSpec, phase string) bool {
 	if h.name == "pi" {
 		return phase == "start" || phase == "end" || phase == "pre" || phase == "post" || phase == "failure"

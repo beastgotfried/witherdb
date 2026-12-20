@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,16 +61,11 @@ func check(ctx context.Context, request map[string]any, call func(context.Contex
 	if err != nil {
 		return unavailable
 	}
-	var response hooks.Response
-	if err := json.Unmarshal(data, &response); err != nil {
+	response, err := hooks.ParseResponse(data)
+	if err != nil {
 		return unavailable
 	}
-	switch response.Decision {
-	case hooks.Allow, hooks.SoftWarn, hooks.HardBlock:
-		return response
-	default:
-		return unavailable
-	}
+	return response
 }
 
 func execute(ctx context.Context, argv []string, in io.Reader, out io.Writer, request map[string]any, call func(context.Context, string, json.RawMessage) (any, error)) error {
@@ -79,6 +76,10 @@ func execute(ctx context.Context, argv []string, in io.Reader, out io.Writer, re
 	request["action"] = string(action)
 	request["kind"] = "CMD"
 	request["source"] = "exec"
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err == nil {
+		request["event_id"] = hex.EncodeToString(id[:])
+	}
 	response := check(ctx, request, call)
 	if response.Decision != hooks.Allow || response.Degraded {
 		_ = json.NewEncoder(os.Stderr).Encode(response)

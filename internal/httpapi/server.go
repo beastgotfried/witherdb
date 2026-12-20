@@ -7,9 +7,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/beastgotfried/witherdb/internal/app"
 	"github.com/beastgotfried/witherdb/internal/hooks"
 )
 
@@ -41,7 +43,10 @@ type API struct {
 	token    string
 	work     chan struct{}
 	leases   leaseRegistry
+	runs     [256]sync.Mutex
 	observed atomic.Uint64
+	service  *app.Service
+	refresh  func(app.Project)
 }
 
 func NewDaemonAPI(token string) *API {
@@ -66,6 +71,7 @@ func (a *API) Handler() http.Handler {
 	v1 := http.NewServeMux()
 	v1.HandleFunc("POST /v1/sessions/start", a.bounded(a.startSession))
 	v1.HandleFunc("POST /v1/sessions/end", a.bounded(a.endSession))
+	v1.HandleFunc("POST /v1/agent", a.bounded(a.agent))
 	a.registerHooks(v1)
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
 		if a.token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+a.token)) != 1 {

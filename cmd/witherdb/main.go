@@ -15,6 +15,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/config"
 	"github.com/beastgotfried/witherdb/internal/daemon"
 	"github.com/beastgotfried/witherdb/internal/httpapi"
+	"github.com/beastgotfried/witherdb/internal/integration"
 	"github.com/beastgotfried/witherdb/internal/mcp"
 )
 
@@ -23,6 +24,10 @@ func main() {
 		var exit *cli.ExitError
 		if errors.As(err, &exit) {
 			os.Exit(exit.Code)
+		}
+		if errors.Is(err, integration.ErrBlocked) {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
 		}
 		if errors.Is(err, cli.ErrBlocked) {
 			os.Exit(2)
@@ -42,6 +47,14 @@ func run(args []string) error {
 			return errors.New("usage: witherdb init")
 		}
 		return initProject()
+	case "integration":
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		return integration.Run(args[1:], os.Stdin, os.Stdout, exe)
+	case "hook":
+		return hook(args[1:], os.Stdin, os.Stdout)
 	case "cleanup":
 		return cleanupCommand(args[1:])
 	case "migrate", "project", "doctor":
@@ -57,7 +70,7 @@ func run(args []string) error {
 		return daemonCommand(args[1:])
 	case "help", "-h", "--help":
 		fmt.Print(cli.Usage())
-		fmt.Println("  daemon start|status|stop|run\n  serve [--address ADDRESS]\n  project add [directory]")
+		fmt.Println("  daemon start|status|stop|run\n  serve [--address ADDRESS]\n  project add [directory]\n  cleanup [--days N] [--limit N] [--apply]\n  integration list|install|status|uninstall [HOST] [--dir PATH] [--dry-run]\n  hook HOST PHASE")
 		return nil
 	default:
 		return cli.Run(context.Background(), args, os.Stdin, os.Stdout, operation)

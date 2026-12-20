@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -26,26 +25,30 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
-func Open(ctx context.Context, raw string) (*sql.DB, error) {
+func Pool(raw string) (*sql.DB, error) {
 	if err := ValidateURL(raw); err != nil {
 		return nil, err
 	}
 	db, err := sql.Open("pgx", raw)
 	if err != nil {
-		return nil, connectionError(ctx, "open")
+		return nil, connectionError(context.Background(), "open")
 	}
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxIdleTime(5 * time.Minute)
+	return db, nil
+}
+
+func Open(ctx context.Context, raw string) (*sql.DB, error) {
+	db, err := Pool(raw)
+	if err != nil {
+		return nil, err
+	}
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		return nil, connectionError(ctx, "ping")
 	}
 	return db, nil
-}
-
-func DriverAvailable() bool {
-	return strings.TrimSpace("pgx") != ""
 }
 
 func connectionError(ctx context.Context, operation string) error {

@@ -98,7 +98,7 @@ func TestNoInventedStatusOrIdentity(t *testing.T) {
 
 func TestDecodeRejectsUnsupportedAndMalformed(t *testing.T) {
 	for _, v := range []struct{ host, phase, input string }{
-		{"unknown", "pre", `{}`}, {"windsurf", "start", `{}`}, {"devin", "substart", `{}`}, {"claude", "pre", `null`}, {"claude", "pre", `{}` + `{}`}, {"claude", "pre", `{"session_id":"s","session_id":"x"}`}, {"claude", "pre", `{"tool_input":{"x":1,"x":2}}`}, {"claude", "post", `{"exit_code":1.5}`}, {"claude", "pre", string([]byte{'{', '"', 'x', '"', ':', '"', 255, '"', '}'})}, {"claude", "pre", strings.Repeat(" ", 1<<20) + `{}`},
+		{"claude", "post", `{"exit_code":1,"tool_response":{"exit_code":0}}`}, {"pi", "post", `{"exit_code":-1}`}, {"unknown", "pre", `{}`}, {"windsurf", "start", `{}`}, {"devin", "substart", `{}`}, {"claude", "pre", `null`}, {"claude", "pre", `{}` + `{}`}, {"claude", "pre", `{"session_id":"s","session_id":"x"}`}, {"claude", "pre", `{"tool_input":{"x":1,"x":2}}`}, {"claude", "post", `{"exit_code":1.5}`}, {"claude", "pre", string([]byte{'{', '"', 'x', '"', ':', '"', 255, '"', '}'})}, {"claude", "pre", strings.Repeat(" ", 1<<20) + `{}`},
 	} {
 		if _, err := Decode(v.host, v.phase, []byte(v.input)); err == nil {
 			t.Fatalf("accepted %+v", v)
@@ -109,7 +109,7 @@ func TestDecodeRejectsUnsupportedAndMalformed(t *testing.T) {
 func TestRespondPreservesHostControls(t *testing.T) {
 	for _, h := range hosts {
 		t.Run(h.name, func(t *testing.T) {
-			for _, response := range []hooks.Response{{Decision: hooks.Allow}, {Decision: hooks.SoftWarn, Reason: "check this"}, {Decision: hooks.Allow, Degraded: true}, {Decision: "garbage"}} {
+			for _, response := range []hooks.Response{{Decision: hooks.Allow}, {Decision: hooks.SoftWarn, Reason: "check this"}, {Decision: hooks.Allow, Degraded: true}, {Decision: "garbage"}, {Decision: hooks.HardBlock, Degraded: true}} {
 				var out bytes.Buffer
 				if err := Respond(h.name, "pre", response, &out); err != nil {
 					t.Fatal(err)

@@ -38,7 +38,7 @@ func TestCompiledDaemonLifecycle(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, binary, "daemon", command)
 		cmd.Dir = cwd
-		cmd.Env = append(os.Environ(), "WITHERDB_RUNTIME_DIR="+dir)
+		cmd.Env = append(os.Environ(), "WITHERDB_DATABASE_URL=", "WITHERDB_RUNTIME_DIR="+dir)
 		output, err := cmd.CombinedOutput()
 		return strings.TrimSpace(string(output)), err
 	}

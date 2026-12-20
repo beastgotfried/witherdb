@@ -117,8 +117,22 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 			return Recorded{}, err
 		}
 	}
+	// Post-tool bytes alone cannot identify the input that failed.
+	if q.Observed && len(files) > 0 && (verification || rejected) {
+		var before []byte
+		err = tx.QueryRowContext(ctx, `SELECT payload->'dependencies' FROM event_log WHERE project_id=$1 AND branch=$2 AND event_type='pre_tool'
+   AND payload->>'attempt'=$3 AND payload->>'action_fp'=$4 AND worktree_path=$5 AND host=$6 AND occurred_at>clock_timestamp()-interval '24 hours'
+   ORDER BY occurred_at DESC LIMIT 1`, p.ID, p.Branch, q.EventID, fp, p.Root, q.Host).Scan(&before)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return Recorded{}, err
+		}
+		var original map[string]string
+		if err != nil || json.Unmarshal(before, &original) != nil || !maps.Equal(original, files) {
+			files = nil
+		}
+	}
 	primary := ""
-	if len(q.Files) > 0 {
+	if len(files) > 0 && len(q.Files) > 0 {
 		primary, err = gate.Relative(p.Root, q.Files[0])
 		if err != nil {
 			return Recorded{}, err
@@ -218,29 +232,69 @@ func (s *Service) check(ctx context.Context, p Project, q Request) (hooks.Respon
 	if err != nil {
 		return hooks.Response{}, err
 	}
-	rec, err := s.receipt(ctx, p, fp)
+	rec, epoch, err := s.currentReceipt(ctx, p, fp)
 	if err != nil {
 		return hooks.Response{}, err
+	}
+	if (q.Observed || len(q.Files) > 0) && rec.ID != "" && !sameTargets(q.Files, rec) {
+		rec.Primary = ""
+		rec.Files = nil
 	}
 	decision := gate.Decide(ctx, p.Root, rec, q.Override)
 	if ctx.Err() != nil {
 		return hooks.Response{}, ctx.Err()
 	}
+	if decision.ReceiptID == "" && !q.Observed {
+		return decision, nil
+	}
+	var files map[string]string
+	if q.Observed && decision.Decision != hooks.HardBlock && len(q.Files) > 0 && q.EventID != "" {
+		files, _ = gate.Snapshot(ctx, p.Root, q.Files)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return hooks.Response{}, err
+	}
+	defer tx.Rollback()
+	if err := postgres.PinEvidence(ctx, tx); err != nil {
+		return hooks.Response{}, err
+	}
 	if decision.ReceiptID != "" {
-		tx, err := s.DB.BeginTx(ctx, nil)
-		if err != nil {
-			return hooks.Response{}, err
+		// Reject a stale positive if another writer resolved the receipt during the file read.
+		var head int64
+		if err := tx.QueryRowContext(ctx, `SELECT head_seq FROM branches WHERE project_id=$1 AND name=$2 AND state='ACTIVE' FOR SHARE`, p.ID, p.Branch).Scan(&head); err != nil || head != epoch {
+			return Unavailable(), nil
 		}
-		defer tx.Rollback()
 		if _, err := tx.ExecContext(ctx, `UPDATE failure_receipts SET hits=hits+1 WHERE project_id=$1 AND event_id=$2`, p.ID, rec.ID); err != nil {
 			return hooks.Response{}, err
 		}
-		if err := event(ctx, tx, p, q, randomID(), "gate", "operational", map[string]any{"receipt_id": rec.ID, "decision": decision.Decision, "override_reason": gate.Redact(q.Override, 512)}); err != nil {
-			return hooks.Response{}, err
-		}
-		if err := tx.Commit(); err != nil {
-			return hooks.Response{}, err
+	}
+	kind, tier := "gate", "operational"
+	if q.Observed {
+		kind = "pre_tool"
+		if decision.ReceiptID == "" {
+			tier = "ephemeral"
 		}
 	}
+	if err := event(ctx, tx, p, q, randomID(), kind, tier, map[string]any{"action_fp": fp, "attempt": q.EventID, "dependencies": files, "receipt_id": decision.ReceiptID, "decision": decision.Decision, "override_reason": gate.Redact(q.Override, 512)}); err != nil {
+		return hooks.Response{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return hooks.Response{}, err
+	}
 	return decision, nil
+}
+
+func sameTargets(files []string, r gate.Receipt) bool {
+	if len(files) != len(r.Files) || len(files) == 0 || files[0] != r.Primary {
+		return false
+	}
+	seen := make(map[string]bool, len(files))
+	for _, path := range files {
+		if seen[path] || r.Files[path] == "" {
+			return false
+		}
+		seen[path] = true
+	}
+	return true
 }

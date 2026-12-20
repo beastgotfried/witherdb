@@ -61,7 +61,7 @@ func TestPostToolObservesEvent(t *testing.T) {
 
 func TestStandaloneDoesNotExposeDaemonRoutes(t *testing.T) {
 	handler := New("").server.Handler
-	for _, path := range []string{"/v1/sessions/start", "/v1/sessions/end", "/_witherd/stats"} {
+	for _, path := range []string{"/v1/sessions/start", "/v1/sessions/end", "/_witherd/stats", "/v1/agent"} {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest("POST", path, nil))
 		if res.Code != http.StatusNotFound {

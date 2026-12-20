@@ -27,6 +27,7 @@ func privateTempDir(t *testing.T) string {
 
 func startForTest(t *testing.T, dir string) instance {
 	t.Helper()
+	t.Setenv("WITHERDB_DATABASE_URL", "")
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, dir) }()
@@ -296,7 +297,7 @@ func TestOwnerLockAcrossProcessesAndCrash(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestOwnerLockAcrossProcessesAndCrash$")
-	cmd.Env = append(os.Environ(), "WITHERDB_TEST_LOCK_HELPER="+dir)
+	cmd.Env = append(os.Environ(), "WITHERDB_DATABASE_URL=", "WITHERDB_TEST_LOCK_HELPER="+dir)
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

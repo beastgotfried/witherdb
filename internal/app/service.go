@@ -15,7 +15,10 @@ import (
 	"github.com/beastgotfried/witherdb/internal/postgres"
 )
 
-type Service struct{ postgres.Store }
+type Service struct {
+	postgres.Store
+	cache receiptCache
+}
 
 type Request struct {
 	Branch    string            `json:"branch,omitempty"`
@@ -40,6 +43,8 @@ type Request struct {
 	ExitCode  *int              `json:"exit_code,omitempty"`
 	Verified  bool              `json:"verified,omitempty"`
 	Tool      string            `json:"tool,omitempty"`
+	Source    string            `json:"source,omitempty"`
+	Observed  bool              `json:"-"`
 	Host      string            `json:"-"`
 	SessionID string            `json:"-"`
 	Failed    bool              `json:"-"`
@@ -58,6 +63,10 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 	}
 	if q.Host == "" {
 		q.Host = "cli"
+		if q.Source == "exec" {
+			q.Host = "exec"
+			q.Observed = true
+		}
 	}
 	if len(q.Files) > gate.MaxFiles || len(q.Symbols) > 32 || len(q.Text) > 8192 || len(q.Query) > 4096 || q.AsOf < 0 || q.Limit < 0 || q.Limit > 100 || q.Line < 0 || q.Column < 0 {
 		return nil, errors.New("invalid size, limit, position or sequence")

@@ -160,6 +160,9 @@ func Decode(name, phase string, input []byte) (Event, error) {
 						return Event{}, fmt.Errorf("invalid %s", key)
 					}
 					v := int(i)
+					if v < 0 || v > 255 || e.ExitCode != nil && *e.ExitCode != v {
+						return Event{}, fmt.Errorf("invalid or conflicting exit status")
+					}
 					e.ExitCode = &v
 				}
 			}
@@ -202,7 +205,7 @@ func Respond(name, phase string, decision hooks.Response, out io.Writer) error {
 	if !validPhase(h, phase) {
 		return fmt.Errorf("%s has no supported %s hook", name, phase)
 	}
-	deny := phase == "pre" && decision.Decision == hooks.HardBlock
+	deny := phase == "pre" && !decision.Degraded && decision.Decision == hooks.HardBlock
 	reason := decision.Reason
 	if reason == "" && deny {
 		reason = "Action blocked by witherDB"

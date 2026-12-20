@@ -1,0 +1,133 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/beastgotfried/witherdb/internal/postgres"
+)
+
+func TestCompiledHooksAndExec(t *testing.T) {
+	raw := os.Getenv("WITHERDB_TEST_DATABASE_URL")
+	if raw == "" {
+		t.Skip("set WITHERDB_TEST_DATABASE_URL for isolated runtime tests")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	admin, err := postgres.Open(ctx, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	schema := fmt.Sprintf("runtime_test_%d", time.Now().UnixNano())
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := admin.Exec("DROP SCHEMA " + schema + " CASCADE"); err != nil {
+			t.Error(err)
+		}
+	}()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal("invalid test URL")
+	}
+	params := u.Query()
+	params.Set("search_path", schema)
+	u.RawQuery = params.Encode()
+	dir, project := t.TempDir(), t.TempDir()
+	binary := filepath.Join(dir, "witherdb")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+	if b, err := exec.CommandContext(ctx, "go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %s %v", b, err)
+	}
+	env := append(os.Environ(), "WITHERDB_DATABASE_URL="+u.String(), "WITHERDB_RUNTIME_DIR="+filepath.Join(dir, "runtime"), "WITHERDB_RETENTION_DAYS=", "WITHERDB_BRANCH=main")
+	invoke := func(status int, stdin string, argv ...string) string {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, binary, argv...)
+		cmd.Dir = project
+		cmd.Env = env
+		cmd.Stdin = strings.NewReader(stdin)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		err := cmd.Run()
+		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != status {
+			t.Fatalf("%s: %v, %s", argv[0], err, stderr.String())
+		}
+		return stdout.String()
+	}
+	defer func() {
+		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		stop := exec.CommandContext(c, binary, "daemon", "stop")
+		stop.Env = env
+		if err := stop.Run(); err != nil {
+			t.Error(err)
+		}
+	}()
+	invoke(0, "", "migrate")
+	invoke(0, "", "project", "add")
+	file := filepath.Join(project, "input.go")
+	write := func(contents string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("package test\nfunc Start() {}\n")
+	call := func(phase, id string, code any) string {
+		t.Helper()
+		data, _ := json.Marshal(map[string]any{"session_id": "s", "cwd": project, "tool_use_id": id, "tool_name": "Bash", "tool_input": map[string]any{"command": "go test ./...", "files": []string{"input.go"}}, "tool_response": map[string]any{"exit_code": code}})
+		return invoke(0, string(data), "hook", "claude", phase)
+	}
+	if !strings.Contains(call("pre", "unavailable", nil), "GATE_UNAVAILABLE") {
+		t.Fatal("no daemon must allow")
+	}
+	if strings.TrimSpace(call("start", "", nil)) != "{}" || strings.TrimSpace(call("pre", "first", nil)) != "{}" {
+		t.Fatal("registration or first check failed")
+	}
+	call("post", "first", 1)
+	call("post", "first", 1)
+	if !strings.Contains(call("pre", "second", nil), `"permissionDecision":"deny"`) {
+		t.Fatal("missing denial")
+	}
+	invoke(0, "", "daemon", "stop")
+	invoke(0, "", "daemon", "start")
+	if !strings.Contains(call("pre", "retry", nil), `"permissionDecision":"deny"`) {
+		t.Fatal("receipt lost on restart")
+	}
+	write("package test\nfunc Changed() {}\n")
+	if strings.TrimSpace(call("pre", "changed", nil)) != "{}" {
+		t.Fatal("blocked changed code")
+	}
+	if strings.Contains(invoke(0, `{"session_id":"s","session_id":"bad"}`, "hook", "claude", "pre"), "deny") {
+		t.Fatal("malformed request denied")
+	}
+	call("end", "", nil)
+	if runtime.GOOS == "windows" {
+		return
+	}
+	script := `echo executed >> marker; exit 7`
+	invoke(7, "", "exec", "--file", "input.go", "--tool", "test", "--", "sh", "-c", script)
+	invoke(2, "", "exec", "--file", "input.go", "--tool", "test", "--", "sh", "-c", script)
+	invoke(7, "", "exec", "--file", "input.go", "--tool", "test", "--override-reason", "retry once", "--", "sh", "-c", script)
+	invoke(2, "", "exec", "--file", "input.go", "--tool", "test", "--", "sh", "-c", script)
+	env = append(env, "WITHERDB_DATABASE_URL=postgres://127.0.0.1:1/unreachable?sslmode=disable")
+	invoke(7, "", "exec", "--file", "input.go", "--tool", "test", "--", "sh", "-c", script)
+	if b, err := os.ReadFile(filepath.Join(project, "marker")); err != nil || string(b) != strings.Repeat("executed\n", 3) {
+		t.Fatalf("child executions: %q, %v", b, err)
+	}
+}

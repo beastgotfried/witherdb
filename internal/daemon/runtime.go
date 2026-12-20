@@ -1,0 +1,146 @@
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/beastgotfried/witherdb/internal/app"
+	"github.com/beastgotfried/witherdb/internal/cleanup"
+	"github.com/beastgotfried/witherdb/internal/codeindex"
+	"github.com/beastgotfried/witherdb/internal/hooks"
+	"github.com/beastgotfried/witherdb/internal/httpapi"
+	"github.com/beastgotfried/witherdb/internal/postgres"
+)
+
+func attach(parent context.Context, api *httpapi.API, raw string) func() {
+	db, err := postgres.Pool(raw)
+	if err != nil {
+		return func() {}
+	}
+	service := app.New(db)
+	ctx, stop := context.WithCancel(parent)
+	pending := make(chan app.Project, 256)
+	api.Enable(service, func(p app.Project) {
+		select {
+		case pending <- p:
+		default:
+		}
+	})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		due := make(map[string]app.Project)
+		tick := time.NewTicker(2 * time.Second)
+		defer tick.Stop()
+		maintenance := time.NewTicker(time.Hour)
+		defer maintenance.Stop()
+		watch := time.NewTicker(time.Minute)
+		defer watch.Stop()
+		partition := func() {
+			job, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			_, _ = db.ExecContext(job, `SELECT wither_partitions((now() AT TIME ZONE 'UTC')::date)`)
+		}
+		partition()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case p := <-pending:
+				if len(due) < 256 {
+					due[p.Root] = p
+				}
+			case <-tick.C:
+				for root, p := range due {
+					delete(due, root)
+					job, cancel := context.WithTimeout(ctx, 90*time.Second)
+					_, err := codeindex.Sync(job, db, p.ID, p.Root)
+					cancel()
+					if errors.Is(err, codeindex.ErrChanged) {
+						due[root] = p
+					}
+					break
+				}
+			case <-watch.C:
+				job, cancel := context.WithTimeout(ctx, 2*time.Second)
+				_ = service.ExpireRuns(job)
+				rows, err := db.QueryContext(job, `SELECT DISTINCT project_id,worktree_path FROM agent_sessions WHERE ended_at IS NULL AND expires_at>clock_timestamp() LIMIT 256`)
+				if err == nil {
+					for rows.Next() {
+						var p app.Project
+						if rows.Scan(&p.ID, &p.Root) == nil && len(due) < 256 {
+							local, err := app.Locate(job, p.Root, "")
+							if err == nil && local.ID == p.ID && local.Root == p.Root {
+								due[p.Root] = local
+							}
+						}
+					}
+					rows.Close()
+				}
+				cancel()
+			case <-maintenance.C:
+				partition()
+				days, err := strconv.Atoi(os.Getenv("WITHERDB_RETENTION_DAYS"))
+				if err == nil && days >= 1 && days <= 3650 && db.Stats().InUse < 5 {
+					_, _ = cleanup.Run(ctx, db, time.Now().UTC().AddDate(0, 0, -days), 250, true)
+				}
+			}
+		}
+	}()
+	return func() { stop(); <-done; _ = db.Close() }
+}
+
+func Send(ctx context.Context, dir string, input app.AgentEvent) (hooks.Response, error) {
+	if err := prepareDir(dir); err != nil {
+		return app.Unavailable(), err
+	}
+	record, err := readInstance(dir)
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	lock, free, err := ownerLock(dir)
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	if free {
+		lock.Close()
+		return app.Unavailable(), ErrNotRunning
+	}
+	if err := control(ctx, record, http.MethodGet, "/_witherd/status"); err != nil {
+		return app.Unavailable(), err
+	}
+	body, err := json.Marshal(input)
+	if err != nil || len(body) > 1<<20 {
+		return app.Unavailable(), errors.New("invalid event")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+record.Address+"/v1/agent", bytes.NewReader(body))
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	req.Header.Set("Authorization", "Bearer "+record.Secret)
+	req.Header.Set("Content-Type", "application/json")
+	transport := &http.Transport{DisableKeepAlives: true}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(res.Body, 16385))
+	if err != nil || res.StatusCode != http.StatusOK || res.Header.Get("Witherd-Instance") != record.marker() {
+		return app.Unavailable(), ErrNotRunning
+	}
+	d, err := hooks.ParseResponse(data)
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	return d, nil
+}

@@ -1,0 +1,119 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"time"
+
+	"github.com/beastgotfried/witherdb/internal/app"
+	"github.com/beastgotfried/witherdb/internal/gate"
+	"github.com/beastgotfried/witherdb/internal/hooks"
+)
+
+func (a *API) Enable(service *app.Service, refresh func(app.Project)) {
+	a.service = service
+	a.refresh = refresh
+}
+
+func (a *API) agent(w http.ResponseWriter, r *http.Request) {
+	var input app.AgentEvent
+	if a.service == nil {
+		degraded(w, "GATE_UNAVAILABLE")
+		return
+	}
+	body := http.MaxBytesReader(w, r.Body, maxHookBody)
+	defer body.Close()
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil || input.Validate() != nil {
+		degraded(w, "invalid agent event")
+		return
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		degraded(w, "invalid agent event")
+		return
+	}
+	wait := 2 * time.Second
+	if input.Phase == "pre" {
+		wait = 250 * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), wait)
+	defer cancel()
+	response, err := a.route(ctx, input)
+	if err != nil || ctx.Err() != nil {
+		degraded(w, "GATE_UNAVAILABLE")
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, error) {
+	e := input.Event
+	p, err := app.Locate(ctx, e.CWD, input.Parent)
+	if err != nil {
+		return app.Unavailable(), err
+	}
+	key := sessionIdentity{Host: input.Host, ProjectID: p.ID, WorktreeID: gate.Digest([]byte(p.Root)), SessionID: e.SessionID, RunID: e.RunID}
+	p.Branch = input.Branch(p)
+	// Stripes keep the lock set bounded across registration, renewal and end.
+	stripe := sha256.Sum256([]byte(p.Branch))
+	lock := &a.runs[stripe[0]]
+	lock.Lock()
+	defer lock.Unlock()
+	if ctx.Err() != nil {
+		return app.Unavailable(), ctx.Err()
+	}
+	if input.Phase == "end" || input.Phase == "subend" {
+		a.leases.mu.Lock()
+		current, ok := a.leases.entries[key]
+		a.leases.mu.Unlock()
+		if err := a.service.EndRun(ctx, p, input, current.id); err != nil {
+			return app.Unavailable(), err
+		}
+		if ok {
+			a.leases.end(key, current.id)
+		}
+		return hooks.Response{Decision: hooks.Allow}, nil
+	}
+	var raw [16]byte
+	if _, err = rand.Read(raw[:]); err != nil {
+		return app.Unavailable(), err
+	}
+	status, id := a.leases.start(key, hex.EncodeToString(raw[:]))
+	if status == "overloaded" {
+		return app.Unavailable(), nil
+	}
+	ready := false
+	if status == "reused" {
+		ready, err = a.service.RenewRun(ctx, p, id)
+		if err != nil {
+			return app.Unavailable(), err
+		}
+	}
+	if !ready {
+		if _, err = a.service.BeginRun(ctx, p, input, id); err != nil {
+			a.leases.end(key, id)
+			return app.Unavailable(), err
+		}
+		if a.refresh != nil {
+			a.refresh(p)
+		}
+	}
+	if input.Phase == "start" || input.Phase == "substart" {
+		return hooks.Response{Decision: hooks.Allow}, nil
+	}
+	d, err := a.service.AgentTool(ctx, p, input)
+	if err == nil && input.Phase != "pre" {
+		a.observed.Add(1)
+		if a.refresh != nil && len(e.Files) > 0 {
+			a.refresh(p)
+		}
+	}
+	return d, err
+}

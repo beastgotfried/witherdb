@@ -189,17 +189,25 @@ func (s Store) Branches(ctx context.Context, project string) ([]Branch, error) {
 }
 
 func (s Store) Fork(ctx context.Context, project, parent, name, workflow string) (Branch, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Branch{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	b, err := s.ForkTx(ctx, tx, project, parent, name, workflow)
+	if err != nil {
+		return Branch{}, err
+	}
+	return b, tx.Commit()
+}
+
+func (s Store) ForkTx(ctx context.Context, tx *sql.Tx, project, parent, name, workflow string) (Branch, error) {
 	if name == "main" {
 		return Branch{}, ErrReservedBranch
 	}
 	if err := identity("branch", name); err != nil {
 		return Branch{}, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return Branch{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
 	seq, err := lockProject(ctx, tx, project)
 	if err != nil {
 		return Branch{}, err
@@ -231,7 +239,7 @@ func (s Store) Fork(ctx context.Context, project, parent, name, workflow string)
 	if _, err = tx.ExecContext(ctx, `INSERT INTO branches(project_id,name,parent,workflow,fork_seq,head_seq) VALUES($1,$2,$3,$4,$5,$5)`, project, name, parent, workflow, seq); err != nil {
 		return Branch{}, err
 	}
-	return b, tx.Commit()
+	return b, nil
 }
 
 func nextSeq(ctx context.Context, tx *sql.Tx, project string) (int64, error) {
@@ -250,6 +258,13 @@ func activeDescendants(ctx context.Context, tx *sql.Tx, project, branch string) 
 }
 
 func closeBranch(ctx context.Context, tx *sql.Tx, project, branch, state string) error {
+	var live bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM agent_sessions WHERE project_id=$1 AND branch=$2 AND ended_at IS NULL AND expires_at>clock_timestamp())`, project, branch).Scan(&live); err != nil {
+		return err
+	}
+	if live {
+		return errors.New("end the live agent session before closing its branch")
+	}
 	seq, err := nextSeq(ctx, tx, project)
 	if err != nil {
 		return err
