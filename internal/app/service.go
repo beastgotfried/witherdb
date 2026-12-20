@@ -204,6 +204,9 @@ func (s *Service) memory(ctx context.Context, p Project, q Request, verify bool)
 		return m, err
 	}
 	defer tx.Rollback()
+	if err := postgres.PinEvidence(ctx, tx); err != nil {
+		return m, err
+	}
 	if verify {
 		var seq int64
 		if err = tx.QueryRowContext(ctx, `SELECT seq FROM projects WHERE id=$1 FOR NO KEY UPDATE`, p.ID).Scan(&seq); err != nil {

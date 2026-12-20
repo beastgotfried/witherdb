@@ -92,6 +92,9 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		return Recorded{}, err
 	}
 	defer tx.Rollback()
+	if err := postgres.PinEvidence(ctx, tx); err != nil {
+		return Recorded{}, err
+	}
 	row, err := tx.ExecContext(ctx, `INSERT INTO action_attempts(project_id,branch,event_id,action_fp,request_hash,kind,result,exit_code) SELECT $1,$2,$3,$4,$5,$6,$7,$8 FROM branches WHERE project_id=$1 AND name=$2 AND state='ACTIVE' ON CONFLICT DO NOTHING`, p.ID, p.Branch, id, fp, requestHash, q.Kind, result, q.ExitCode)
 	if err != nil {
 		return Recorded{}, err

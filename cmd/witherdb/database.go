@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"time"
 
 	"github.com/beastgotfried/witherdb/internal/app"
+	"github.com/beastgotfried/witherdb/internal/cleanup"
 	"github.com/beastgotfried/witherdb/internal/postgres"
 )
 
@@ -21,6 +23,33 @@ func connect(ctx context.Context) (*sql.DB, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	return postgres.Open(ctx, raw)
+}
+
+func cleanupCommand(args []string) error {
+	flags := flag.NewFlagSet("cleanup", flag.ContinueOnError)
+	days := flags.Int("days", 30, "retain at least this many days (1..3650)")
+	limit := flags.Int("limit", 250, "maximum rows per category (1..10000)")
+	apply := flags.Bool("apply", false, "remove eligible data across this dedicated database")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if flags.NArg() != 0 || *days < 1 || *days > 3650 || *limit < 1 || *limit > 10000 {
+		return errors.New("usage: witherdb cleanup [--days N] [--limit N] [--apply]")
+	}
+	ctx := context.Background()
+	db, err := connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	report, err := cleanup.Run(ctx, db, time.Now().UTC().AddDate(0, 0, -*days), *limit, *apply)
+	if err != nil && !report.Applied {
+		return err
+	}
+	return errors.Join(err, json.NewEncoder(os.Stdout).Encode(report))
 }
 
 func setup(ctx context.Context, args []string) error {

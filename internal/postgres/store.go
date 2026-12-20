@@ -108,7 +108,16 @@ func (s Store) Register(ctx context.Context, project, repo, worktree string) err
 	return tx.Commit()
 }
 
+// Retention must not detach evidence between a reference check and its commit.
+func PinEvidence(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(78239164120829334)`)
+	return err
+}
+
 func lockProject(ctx context.Context, tx *sql.Tx, project string) (int64, error) {
+	if err := PinEvidence(ctx, tx); err != nil {
+		return 0, err
+	}
 	if err := identity("project", project); err != nil {
 		return 0, err
 	}

@@ -42,6 +42,8 @@ func run(args []string) error {
 			return errors.New("usage: witherdb init")
 		}
 		return initProject()
+	case "cleanup":
+		return cleanupCommand(args[1:])
 	case "migrate", "project", "doctor":
 		return setup(context.Background(), args)
 	case "serve":
