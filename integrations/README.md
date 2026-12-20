@@ -1,15 +1,63 @@
 # witherDB agent integrations
 
-This directory contains host-specific hook templates.
+The current binary exposes the daemon API. The repository does not yet ship automatic host installers.
+An adapter runs next to the agent in the same OS account and runtime directory.
 
-Each host adapter must:
+1. At session start, call `witherdb daemon start` once. Concurrent clients can reuse the same daemon.
+2. Read the local discovery record from `witherdb/runtime/instance.json` under the OS user configuration directory, or from `WITHERDB_RUNTIME_DIR/instance.json`.
+3. Send requests only to the loopback address in that private record. Disable proxies and redirects. Send the secret as a bearer token. Never print it.
+4. Register the task and retain its lease. Do not start a new daemon for each tool call.
+5. On session end, release only the matching lease. Do not stop a daemon that other agents use.
 
-1. Start or connect to local `witherd`.
-2. Send pre-tool events to `POST /v1/hooks/pre-tool`.
-3. Send post-tool events to `POST /v1/hooks/post-tool`.
-4. Apply an explicit `hard_block` response before tool execution.
-5. Continue the tool when witherDB times out or returns an error.
+## Local session leases
 
-The first adapters target Claude Code, Codex CLI, Cursor, Gemini CLI, Devin,
-OpenCode, Pi, and Windsurf. Their configuration formats differ, so each adapter
-must preserve the host-specific hook contract.
+A daemon process and an agent session have different lifetimes. Multiple agents share the process. A session does not start another listener or worker.
+
+An adapter sends a JSON object to `POST /v1/sessions/start` on the local daemon. It uses the same private bearer credential as the control client.
+Each identity field is a nonblank UTF-8 string of at most 256 bytes. The adapter supplies the stable IDs. Do not send prompts, command arguments, or full paths.
+
+```json
+{"host":"pi","session_id":"s1","project_id":"p1","worktree_id":"w1","run_id":"r1"}
+```
+
+- First registration returns `started` and a new `lease_id`.
+- Concurrent retries with the same identity return `reused` and the same lease. This also renews the lease.
+- Distinct subagents use different run IDs, even when the host reuses a session ID.
+- At session end, send the same fields plus `lease_id` to `POST /v1/sessions/end`. A stale end cannot close a new lease.
+- A restart clears temporary leases. Active adapters register again. These leases do not replace durable memory branches.
+
+The daemon accepts up to 1,024 concurrent leases. Each session request has a 4 KiB limit.
+Send the same start request before five minutes elapse to renew an active lease. Tool calls alone do not renew it.
+After expiry, the next start issues a new lease. Stats and capacity checks reclaim abandoned slots.
+Use the latest lease ID for teardown. An end request returns HTTP 204 even if the lease already expired.
+
+The daemon does not spawn agent processes. It can deduplicate notifications, not a second agent that the host already started.
+
+## Tool checks
+
+Use `POST /v1/hooks/pre-tool` before an action and `POST /v1/hooks/post-tool` after execution.
+Send a JSON object with a nonempty `tool_name`. A post-tool observation does not prove a durable write.
+
+```json
+{"session_id":"s1","tool_name":"read_file","tool_input":{"path":"README.md"}}
+```
+
+The daemon accepts at most 32 concurrent session and hook handlers. Each hook body has a 1 MiB limit.
+
+- Pre-tool checks currently return HTTP 200 with `decision: "allow"` and `degraded: true`, including at capacity.
+- A valid post-tool request returns HTTP 202 with `status: "observed"`. Each accepted request increments an in-memory counter, including retries.
+- At capacity, session and post-tool requests return HTTP 503 with `status: "overloaded"`. Do not wait for a free slot on the tool path.
+- Invalid session or post-tool requests return HTTP 400. Oversized bodies on these routes return HTTP 413.
+- Requests to the daemon API without a valid credential return HTTP 401. Only `GET /healthz` is public.
+
+`GET /_witherd/stats` returns the live lease count (`live_leases`) and accepted post-tool request count (`observed`).
+It requires the daemon bearer token. A restart resets the counters. The daemon does not retain hook payloads.
+The standalone `serve` command exposes health and test hooks without daemon authentication. It does not expose sessions or daemon controls.
+Use `serve --address 127.0.0.1:8080` only for local tests.
+
+Only an explicit `hard_block` from the daemon can request a denial. This release has no receipt policy yet.
+On timeout, overload, malformed output, or daemon failure, let the host apply its normal permissions. Never grant extra permissions.
+Report degraded checks separately from successful checks. Do not send secrets, full output, or transcripts.
+
+The integration targets are Claude Code, Codex CLI, Cursor, Gemini CLI, Devin, OpenCode, Pi, and Windsurf.
+Each adapter needs a real host test for tool coverage, denial, and fail-open behavior.

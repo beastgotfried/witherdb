@@ -272,9 +272,10 @@ curl -fsS -X POST http://127.0.0.1:8080/v1/hooks/post-tool \
   -d '{"session_id":"setup-check","tool_name":"read_file","success":true}'
 ```
 
-A runtime error must not block the tool.
-
-The adapter must return `ALLOW` with `degraded: true` when it cannot reach witherd.
+Expect a degraded allow before the tool call and `observed` after the call.
+This test does not verify a durable event queue or action enforcement.
+The separate daemon requires authentication for hooks, session leases, and statistics. Its health endpoint needs no credential.
+A runtime error must not block the tool. The adapter must preserve the host's own permission checks.
 
 ## Step 8: Configure the host integration
 

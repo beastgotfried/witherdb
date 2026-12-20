@@ -84,7 +84,12 @@ The daemon uses loopback HTTP. It does not install a login service or edit agent
 Use an absolute, private `WITHERDB_RUNTIME_DIR` to isolate a test instance. Set the same value for each command.
 Keep the runtime files out of the repository.
 
-The existing `serve` command starts a separate foreground HTTP service. The `mcp` command uses standard input and output.
+See the [daemon API](integrations/README.md) for session leases, authentication, and overload behavior.
+The daemon counts post-tool requests in memory. It does not queue or persist events yet.
+Pre-tool checks return a degraded allow until a policy engine is available.
+
+The `serve` command starts a separate HTTP service without daemon authentication. For local tests, use `serve --address 127.0.0.1:8080`.
+The `mcp` command uses standard input and output.
 
 ## Setup skill
 

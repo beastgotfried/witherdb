@@ -3,6 +3,8 @@ package hooks
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 )
 
 // Event is the normalized subset shared by host hook adapters.
@@ -28,12 +30,15 @@ type Response struct {
 }
 
 func ParseEvent(data []byte) (Event, error) {
+	if !utf8.Valid(data) {
+		return Event{}, fmt.Errorf("invalid hook encoding")
+	}
 	var event Event
 	if err := json.Unmarshal(data, &event); err != nil {
 		return Event{}, fmt.Errorf("parse hook event: %w", err)
 	}
-	if len(data) == 0 {
-		return Event{}, fmt.Errorf("parse hook event: empty input")
+	if strings.TrimSpace(event.ToolName) == "" || len(event.ToolName) > 256 || strings.ContainsAny(event.ToolName, "\x00\r\n") {
+		return Event{}, fmt.Errorf("invalid tool name")
 	}
 	return event, nil
 }

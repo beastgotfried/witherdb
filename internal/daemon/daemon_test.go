@@ -88,6 +88,15 @@ func TestRunLifecycleAndAuthentication(t *testing.T) {
 			t.Fatalf("unauthenticated %s: %d", path, res.StatusCode)
 		}
 	}
+	unauthenticatedHook, _ := http.NewRequest(http.MethodPost, "http://"+address+"/v1/hooks/pre-tool", strings.NewReader(`{"tool_name":"Bash"}`))
+	unauthenticatedResponse, err := http.DefaultClient.Do(unauthenticatedHook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = unauthenticatedResponse.Body.Close()
+	if unauthenticatedResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated hook: %d", unauthenticatedResponse.StatusCode)
+	}
 	wrong := record
 	wrong.Secret = strings.Repeat("0", 64)
 	if err := control(context.Background(), wrong, http.MethodPost, "/_witherd/stop"); !errors.Is(err, ErrNotRunning) {
@@ -99,9 +108,12 @@ func TestRunLifecycleAndAuthentication(t *testing.T) {
 	}{
 		{"GET", "/healthz", "", 200},
 		{"POST", "/v1/hooks/pre-tool", `{"tool_name":"Bash"}`, 200},
-		{"POST", "/v1/hooks/post-tool", `{}`, 202},
+		{"POST", "/v1/hooks/post-tool", `{"tool_name":"Bash"}`, 202},
 	} {
 		req, _ := http.NewRequest(endpoint.method, "http://"+address+endpoint.path, strings.NewReader(endpoint.body))
+		if strings.HasPrefix(endpoint.path, "/v1/") {
+			req.Header.Set("Authorization", "Bearer "+record.Secret)
+		}
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -110,6 +122,17 @@ func TestRunLifecycleAndAuthentication(t *testing.T) {
 		if res.StatusCode != endpoint.status {
 			t.Fatalf("%s: %d", endpoint.path, res.StatusCode)
 		}
+	}
+	statsRequest, _ := http.NewRequest(http.MethodGet, "http://"+address+"/_witherd/stats", nil)
+	statsRequest.Header.Set("Authorization", "Bearer "+record.Secret)
+	statsResponse, err := http.DefaultClient.Do(statsRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statsBody, _ := io.ReadAll(statsResponse.Body)
+	_ = statsResponse.Body.Close()
+	if statsResponse.StatusCode != http.StatusOK || !strings.Contains(string(statsBody), `"observed":1`) {
+		t.Fatalf("stats: %d %s", statsResponse.StatusCode, statsBody)
 	}
 	if err := Stop(context.Background(), dir); err != nil {
 		t.Fatal(err)

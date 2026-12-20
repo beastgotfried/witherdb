@@ -413,6 +413,7 @@ func Run(ctx context.Context, dir string) error {
 		return err
 	}
 	record := instance{Address: listener.Addr().String(), Secret: hex.EncodeToString(secret)}
+	api := httpapi.NewDaemonAPI(record.Secret)
 	stop := make(chan struct{}, 1)
 	mux := http.NewServeMux()
 	protected := func(w http.ResponseWriter, r *http.Request) bool {
@@ -421,19 +422,31 @@ func Run(ctx context.Context, dir string) error {
 			return false
 		}
 		w.Header().Set("Witherd-Instance", record.marker())
-		w.WriteHeader(http.StatusNoContent)
 		return true
 	}
-	mux.HandleFunc("GET /_witherd/status", func(w http.ResponseWriter, r *http.Request) { protected(w, r) })
+	mux.HandleFunc("GET /_witherd/status", func(w http.ResponseWriter, r *http.Request) {
+		if protected(w, r) {
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
 	mux.HandleFunc("POST /_witherd/stop", func(w http.ResponseWriter, r *http.Request) {
 		if protected(w, r) {
+			w.WriteHeader(http.StatusNoContent)
 			select {
 			case stop <- struct{}{}:
 			default:
 			}
 		}
 	})
-	mux.Handle("/", httpapi.Handler())
+	mux.HandleFunc("GET /_witherd/stats", func(w http.ResponseWriter, r *http.Request) {
+		if !protected(w, r) {
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(api.Stats())
+	})
+	mux.Handle("/", api.Handler())
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
 	if err := publish(dir, record); err != nil {
 		return err

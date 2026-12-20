@@ -113,6 +113,19 @@ Use a dedicated local directory, not a checkout or a network share.
 These deadlines apply to process management, not to per-tool checks. The daemon does not install a login service.
 A live control endpoint does not imply database access, active host hooks, or action enforcement.
 
+### Temporary session leases
+
+The [daemon API](../integrations/README.md) identifies an agent run by host, project, worktree, host session, and run ID.
+A mutex protects the in-memory registry. No session owns an OS process or an expiry worker.
+A duplicate start renews the same lease. A delayed end cannot remove its replacement.
+The registry holds at most 1,024 leases. A lease expires five minutes after the last start or renewal.
+The registry reclaims expired slots on demand. A daemon restart clears the registry.
+
+A nonblocking semaphore admits up to 32 simultaneous hook and session handlers.
+The daemon leaves health and lifecycle controls outside this limit.
+A saturated pre-tool request returns a degraded allow. Post-tool and session requests return HTTP 503 on overload.
+These limits are configuration choices, not throughput measurements.
+
 ### Target agent lifecycle
 
 ```text
@@ -459,6 +472,7 @@ Implemented now:
 - Go module.
 - Local daemon start, status, stop, and foreground mode.
 - Go HTTP health and hook protocol endpoints.
+- Temporary session leases and an aggregate post-tool counter. No durable event queue or gate rules yet.
 - MCP stdio handshake and tool discovery.
 - Pure-Go code-aware BM25 index.
 - BM25 unit tests.
