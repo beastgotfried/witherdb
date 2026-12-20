@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/beastgotfried/witherdb/internal/cli"
 	"github.com/beastgotfried/witherdb/internal/config"
 	"github.com/beastgotfried/witherdb/internal/daemon"
 	"github.com/beastgotfried/witherdb/internal/httpapi"
@@ -19,7 +20,14 @@ import (
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		log.Print(err)
+		var exit *cli.ExitError
+		if errors.As(err, &exit) {
+			os.Exit(exit.Code)
+		}
+		if errors.Is(err, cli.ErrBlocked) {
+			os.Exit(2)
+		}
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
@@ -30,18 +38,27 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "init":
+		if len(args) != 1 {
+			return errors.New("usage: witherdb init")
+		}
 		return initProject()
+	case "migrate", "project", "doctor":
+		return setup(context.Background(), args)
 	case "serve":
 		return serve(args[1:])
 	case "mcp":
-		return mcp.NewServer().ServeStdio(os.Stdin, os.Stdout)
+		if len(args) != 1 {
+			return errors.New("usage: witherdb mcp")
+		}
+		return (&mcp.Server{Call: operation}).ServeStdio(os.Stdin, os.Stdout)
 	case "daemon":
 		return daemonCommand(args[1:])
 	case "help", "-h", "--help":
-		fmt.Println("Usage: witherdb [init | serve [--address ADDRESS] | mcp | daemon start|status|stop|run]\n\nDaemon commands manage the per-user witherd; run stays in the foreground.\nWITHERDB_RUNTIME_DIR overrides its private runtime directory (absolute path required).")
+		fmt.Print(cli.Usage())
+		fmt.Println("  daemon start|status|stop|run\n  serve [--address ADDRESS]\n  project add [directory]")
 		return nil
 	default:
-		return fmt.Errorf("unknown command %q (use init, serve, mcp, or daemon)", args[0])
+		return cli.Run(context.Background(), args, os.Stdin, os.Stdout, operation)
 	}
 }
 

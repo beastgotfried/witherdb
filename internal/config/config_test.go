@@ -39,7 +39,22 @@ func TestDatabaseURLComesFromEnvironment(t *testing.T) {
 	if got := (Config{}).DatabaseURL(); got != "postgres://example" {
 		t.Fatalf("DatabaseURL() = %q", got)
 	}
-	if _, err := os.Stat(t.TempDir()); err != nil {
+}
+
+func TestInitPreservesLocalConfig(t *testing.T) {
+	dir := t.TempDir()
+	path, err := Init(dir)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, []byte(`{"address":"localhost:9999"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(dir)
+	if err != nil || cfg.Address != "localhost:9999" {
+		t.Fatal(cfg, err)
 	}
 }

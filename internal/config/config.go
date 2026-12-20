@@ -66,8 +66,23 @@ func Init(dir string) (string, error) {
 		return "", fmt.Errorf("encode config: %w", err)
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if errors.Is(err, os.ErrExist) {
+		if _, err := Load(dir); err != nil {
+			return "", err
+		}
+		return path, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("create config: %w", err)
+	}
+	_, err = file.Write(data)
+	closeErr := file.Close()
+	if err != nil {
 		return "", fmt.Errorf("write config: %w", err)
+	}
+	if closeErr != nil {
+		return "", fmt.Errorf("close config: %w", closeErr)
 	}
 	return path, nil
 }

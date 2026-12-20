@@ -114,14 +114,22 @@ func (s Store) Visible(ctx context.Context, project, branch string, asOf int64) 
 }
 
 func (s Store) Lookup(ctx context.Context, project, branch, key string) (Memory, error) {
-	if err := identity("memory key", key); err != nil {
-		return Memory{}, err
-	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return Memory{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	m, err := s.LookupTx(ctx, tx, project, branch, key)
+	if err != nil {
+		return Memory{}, err
+	}
+	return m, tx.Commit()
+}
+
+func (s Store) LookupTx(ctx context.Context, tx *sql.Tx, project, branch, key string) (Memory, error) {
+	if err := identity("memory key", key); err != nil {
+		return Memory{}, err
+	}
 	cutoff, err := readSnapshot(ctx, tx, project, branch, 0)
 	if err != nil {
 		return Memory{}, err
@@ -132,9 +140,6 @@ func (s Store) Lookup(ctx context.Context, project, branch, key string) (Memory,
 	}
 	if len(memories) == 0 {
 		return Memory{}, sql.ErrNoRows
-	}
-	if err = tx.Commit(); err != nil {
-		return Memory{}, err
 	}
 	return memories[0], nil
 }

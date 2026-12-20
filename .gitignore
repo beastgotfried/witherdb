@@ -1,3 +1,4 @@
+/.witherdb/
 /bin/
 /build/
 *.test
