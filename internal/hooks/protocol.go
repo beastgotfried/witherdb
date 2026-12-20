@@ -24,9 +24,12 @@ const (
 )
 
 type Response struct {
-	Decision Decision `json:"decision"`
-	Reason   string   `json:"reason,omitempty"`
-	Degraded bool     `json:"degraded,omitempty"`
+	Decision  Decision `json:"decision"`
+	Reason    string   `json:"reason,omitempty"`
+	Degraded  bool     `json:"degraded,omitempty"`
+	ReceiptID string   `json:"receipt_id,omitempty"`
+	Evidence  string   `json:"evidence,omitempty"`
+	Freshness string   `json:"freshness,omitempty"`
 }
 
 func ParseEvent(data []byte) (Event, error) {

@@ -85,7 +85,7 @@ func (idx *Index) Query(query string, limit int) []Result {
 	if limit <= 0 || idx.total == 0 {
 		return nil
 	}
-	queryTerms := unique(Tokenize(query))
+	queryTerms := Terms(query)
 	if len(queryTerms) == 0 {
 		return nil
 	}
@@ -105,12 +105,9 @@ func (idx *Index) Query(query string, limit int) []Result {
 		if len(postings) == 0 {
 			continue
 		}
-		idf := math.Log1p((float64(idx.total) - float64(idx.df[term]) + 0.5) / (float64(idx.df[term]) + 0.5))
+		idf := inverseFrequency(idx.total, idx.df[term])
 		for docID, termFrequency := range postings {
-			docLength := float64(idx.lengths[docID])
-			numerator := float64(termFrequency) * (idx.k1 + 1)
-			denominator := float64(termFrequency) + idx.k1*(1-idx.b+idx.b*docLength/avgLength)
-			scores[docID] += idf * numerator / denominator
+			scores[docID] += idf * termWeight(termFrequency, idx.lengths[docID], avgLength, idx.k1, idx.b)
 		}
 	}
 
@@ -189,7 +186,43 @@ func splitIdentifier(raw string) []string {
 	return parts
 }
 
-func unique(values []string) []string {
+func inverseFrequency(n, df int) float64 {
+	return math.Log1p((float64(n-df) + 0.5) / (float64(df) + 0.5))
+}
+
+func termWeight(tf, length int, avg, k1, b float64) float64 {
+	return float64(tf) * (k1 + 1) / (float64(tf) + k1*(1-b+b*float64(length)/avg))
+}
+
+// Corpus statistics must describe the visible snapshot, not the limited candidate list.
+type Corpus struct {
+	N, TotalLength int
+	DF             map[string]int
+}
+
+func (c Corpus) Score(terms []string, text string) (float64, []string) {
+	if c.N <= 0 || c.TotalLength <= 0 {
+		return 0, nil
+	}
+	tokens := Tokenize(text)
+	counts := make(map[string]int, len(tokens))
+	for _, term := range tokens {
+		counts[term]++
+	}
+	var score float64
+	var matches []string
+	for _, term := range terms {
+		if counts[term] == 0 || c.DF[term] == 0 {
+			continue
+		}
+		score += inverseFrequency(c.N, c.DF[term]) * termWeight(counts[term], len(tokens), float64(c.TotalLength)/float64(c.N), 1.2, 0.75)
+		matches = append(matches, term)
+	}
+	return score, matches
+}
+
+func Terms(query string) []string {
+	values := Tokenize(query)
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
 	for _, value := range values {
