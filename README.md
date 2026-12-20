@@ -61,6 +61,31 @@ go run ./cmd/witherdb
 
 The service currently exposes `GET /healthz`, pre-tool and post-tool hook endpoints, and an MCP stdio server.
 
+## Local daemon
+
+Build the CLI from the repository root:
+
+```sh
+go build -o ./bin/witherdb ./cmd/witherdb
+./bin/witherdb daemon start
+./bin/witherdb daemon status
+./bin/witherdb daemon stop
+```
+
+On Windows, use `go build -o .\bin\witherdb.exe ./cmd/witherdb` and run `.\bin\witherdb.exe`.
+
+- `start` starts the local Go process or reuses the active instance.
+- `status` checks the live instance. It does not check PostgreSQL or agent hook installation.
+- `stop` requests a graceful shutdown. It affects all sessions that use this instance.
+- `run` keeps the daemon in the foreground for a process supervisor.
+
+The same binary provides the CLI and the `witherd` runtime. Use one instance per user, not one per agent.
+The daemon uses loopback HTTP. It does not install a login service or edit agent configuration.
+Use an absolute, private `WITHERDB_RUNTIME_DIR` to isolate a test instance. Set the same value for each command.
+Keep the runtime files out of the repository.
+
+The existing `serve` command starts a separate foreground HTTP service. The `mcp` command uses standard input and output.
+
 ## Setup skill
 
 The OS-neutral setup skill is [skills/witherdb-setup/SKILL.md](skills/witherdb-setup/SKILL.md).

@@ -95,6 +95,26 @@ A skill alone cannot enforce a hard block.
 
 ## 4. Runtime lifecycle
 
+### Local process contract
+
+`witherdb daemon start` starts the same executable in `daemon run` mode.
+Each OS user shares one listener across projects and worktrees by default.
+An absolute `WITHERDB_RUNTIME_DIR` selects a separate private directory for tests.
+Use a dedicated local directory, not a checkout or a network share.
+
+- The bootstrap lock serializes start and stop. The daemon holds a separate owner lock for its lifetime.
+- The daemon binds to `127.0.0.1` on a free port and publishes `instance.json` by atomic rename.
+- The CLI checks the owner lock and probes the control endpoint. It never trusts a PID or a port alone.
+- Start and stop use a 10-second coordination deadline. A probe waits at most 400 ms. A canceled start allows another 400 ms for child exit.
+- An authenticated stop or OS signal starts a graceful shutdown with a 5-second deadline.
+- The OS releases locks on process exit. The next start or stop removes abandoned discovery files under the owner lock.
+- Keep both lock files. Deletion could give two processes different locks for the same path.
+
+These deadlines apply to process management, not to per-tool checks. The daemon does not install a login service.
+A live control endpoint does not imply database access, active host hooks, or action enforcement.
+
+### Target agent lifecycle
+
 ```text
 SessionStart
     ↓
@@ -437,7 +457,9 @@ Priority benchmarks are:
 Implemented now:
 
 - Go module.
-- Go HTTP health endpoint.
+- Local daemon start, status, stop, and foreground mode.
+- Go HTTP health and hook protocol endpoints.
+- MCP stdio handshake and tool discovery.
 - Pure-Go code-aware BM25 index.
 - BM25 unit tests.
 - Basic repository README.
@@ -447,8 +469,8 @@ Planned next:
 1. PostgreSQL connection and schema boundary.
 2. Project, workflow, task, branch, and worktree records.
 3. Memory write and read operations.
-4. MCP server.
-5. Pre-tool and post-tool adapter contract.
+4. MCP tool execution.
+5. Host-specific pre-tool and post-tool adapters.
 6. Failure receipts and action fingerprints.
 7. File-hash freshness checks.
 8. AST-derived code index.

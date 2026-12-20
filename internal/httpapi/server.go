@@ -15,11 +15,15 @@ type Server struct {
 }
 
 func New(address string) *Server {
+	return &Server{server: &http.Server{Addr: address, Handler: Handler(), ReadHeaderTimeout: 5 * time.Second}}
+}
+
+func Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.HandleFunc("POST /v1/hooks/pre-tool", preTool)
 	mux.HandleFunc("POST /v1/hooks/post-tool", postTool)
-	return &Server{server: &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 5 * time.Second}}
+	return mux
 }
 
 func (s *Server) ListenAndServe() error {

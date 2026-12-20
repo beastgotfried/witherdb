@@ -7,6 +7,10 @@ description: Set up witherDB for an AI coding agent host, verify the local runti
 
 Use this skill when a user wants to install or connect witherDB.
 
+The current CLI supports a per-user daemon without PostgreSQL. Steps 4 and 6 are sufficient for a daemon check.
+The database and host adapters below describe the target deployment. Check installed capabilities before you change any host settings.
+This version does not install plugins or enforce hard blocks.
+
 ## Safety rules
 
 - Do not print secrets.
@@ -75,7 +79,7 @@ Use TLS and authentication for the database connection.
 
 Identify the agent host before editing files.
 
-Supported host names include:
+The planned host adapters include:
 
 ```text
 claude
@@ -175,22 +179,25 @@ Prefer a release binary.
 If the user has a source checkout, use:
 
 ```sh
-go build -o witherdb ./cmd/witherdb
+go build -o ./bin/witherdb ./cmd/witherdb
 ```
 
 On Windows PowerShell, use:
 
 ```powershell
-go build -o witherdb.exe ./cmd/witherdb
+go build -o .\bin\witherdb.exe ./cmd/witherdb
 ```
 
-Place the binary in a user-owned executable directory.
+Use the absolute binary path if the shell cannot find `witherdb`.
+Inside the repository, use `./bin/witherdb` on POSIX or `.\bin\witherdb.exe` on Windows.
 
 Do not use `sudo` unless the user explicitly authorizes it.
 
 ## Step 5: Initialize the project
 
-From the repository root, run:
+Skip this step for the daemon. Only the standalone HTTP service reads the project config.
+Check for an existing `.witherdb/config.json` before initialization. Do not overwrite an existing file.
+For a new project, run this command from its root:
 
 ```sh
 witherdb init
@@ -204,34 +211,36 @@ This creates:
 
 The initial config stores non-secret local settings.
 
-Set the database URL through the environment:
-
-```sh
-export WITHERDB_DATABASE_URL='postgresql://user:password@host:5432/dbname?sslmode=require'
-```
-
-Use the platform equivalent on Windows.
-
-Never commit this value.
+Use a secret manager for `WITHERDB_DATABASE_URL` if a future service needs database access.
+Never commit this value. The current `serve` command validates the URL but does not open a database connection.
 
 ## Step 6: Start witherd
 
-Start the local runtime:
-
-```sh
-witherdb serve
-```
-
-The default address is:
+Use the same account as the agent. Run these commands inside the VM or container if the agent runs there.
 
 ```text
-http://127.0.0.1:8080
+witherdb daemon status
+witherdb daemon start
+witherdb daemon status
 ```
 
-Check health:
+A successful start and status show the same loopback URL. A second start reuses that daemon.
+A stopped instance prints `witherd stopped`. Check the output, not just the exit code.
+Do not start a separate process for each subagent.
+
+For a new isolated test instance, set `WITHERDB_RUNTIME_DIR` to a new absolute path before the first command.
+Use a private local directory outside the checkout. Use that same value for every command in the test.
+Do not print or copy `instance.json`; it contains a control secret.
+If your supervisor requires a foreground process, use `witherdb daemon run` instead of `start`.
+
+Replace `PORT` with the port from `daemon status`. Test health with one of these commands:
 
 ```sh
-curl -fsS http://127.0.0.1:8080/healthz
+curl --noproxy '*' -fsS http://127.0.0.1:PORT/healthz
+```
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:PORT/healthz'
 ```
 
 Expected response:
@@ -240,9 +249,12 @@ Expected response:
 {"status":"ok"}
 ```
 
-If `curl` is missing, use PowerShell or another HTTP client.
+Do not stop a shared daemon when one agent exits. Use `witherdb daemon stop` only for your own test or an approved shutdown.
 
 ## Step 7: Check the hook protocol
+
+For a separate HTTP smoke test, run `witherdb serve --address 127.0.0.1:8080` in another terminal.
+This command does not control the daemon. Stop this test service with Ctrl+C after the checks.
 
 Send a harmless pre-tool event:
 
@@ -265,6 +277,9 @@ A runtime error must not block the tool.
 The adapter must return `ALLOW` with `degraded: true` when it cannot reach witherd.
 
 ## Step 8: Configure the host integration
+
+Continue only if an actual adapter exists for the selected host. Otherwise, report a daemon-only setup.
+Do not install a hypothetical package or change a host config to reference a missing command.
 
 Install the host integration through its native mechanism.
 
@@ -377,25 +392,17 @@ Review the exact command and path.
 
 Trust only the expected witherDB hook.
 
-### Missing local socket
+### Daemon does not start
 
-Use loopback HTTP.
-
-Use a random local port if port 8080 is occupied.
-
-Store the selected port in the local config.
+Check the account and the runtime directory. Use a private, local filesystem.
+Do not remove the lock files. The OS releases the locks automatically on exit.
+If the process crashes, use `daemon start` again. The new owner clears stale discovery data.
+Use `daemon run` to see startup errors when no instance runs.
 
 ### Port occupied
 
-Run:
-
-```sh
-witherdb serve --address 127.0.0.1:0
-```
-
-The service must later report the selected port.
-
-If dynamic ports are not supported yet, choose an unused port explicitly.
+The daemon selects a free loopback port. For the separate HTTP test, select an unused port explicitly.
+Use that port in both test requests.
 
 ### PostgreSQL unavailable
 
@@ -450,7 +457,7 @@ Provide a reversible uninstall path.
 
 1. Disable the witherDB integration.
 2. Remove only witherDB hook entries.
-3. Stop witherd.
+3. Run `witherdb daemon stop` only after all users of the instance finish.
 4. Keep `.witherdb` and PostgreSQL data unless the user requests deletion.
 
 Never delete project memory without explicit user approval.
