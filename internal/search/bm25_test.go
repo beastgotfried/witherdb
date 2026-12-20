@@ -1,6 +1,21 @@
 package search
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
+
+func ExampleIndex_Query() {
+	idx := NewIndex(1.2, 0.75)
+	idx.Add(Document{ID: "generic", Text: "token"})
+	idx.Add(Document{ID: "auth", Text: "RefreshToken failed: expired_token"})
+	for _, result := range idx.Query("RefreshToken expired_token", 2) {
+		fmt.Println(result.ID)
+	}
+	// Output:
+	// auth
+	// generic
+}
 
 func TestTokenizeCodeIdentifiers(t *testing.T) {
 	got := Tokenize("ConstraintPanel targetFloors TS2345 src/auth_handler.go")

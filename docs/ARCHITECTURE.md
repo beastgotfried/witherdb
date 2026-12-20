@@ -190,11 +190,8 @@ A failure receipt requires evidence from a failed build, test, linter, reverted 
 
 ## 7. Code index and AST model
 
-AST is a code index input.
-
-AST is not the memory store.
-
-An AST describes one source file.
+The [code scope and BM25 contract](SEARCH.md) defines the first parser and the search rules.
+An AST describes one source file. It does not store agent memory.
 
 A repository index is a graph of files, symbols, imports, and references.
 
@@ -220,9 +217,8 @@ Shared base index at commit A
   └── Worktree C overlay: changed files
 ```
 
-Each unique file content hash is parsed once.
-
-Identical files across worktrees reuse the same facts.
+Worktrees can reuse syntax facts for the same repository, content hash, language, and parser version.
+Each worktree resolves paths and imports against its own snapshot.
 
 The system does not parse the entire repository for every subagent.
 
@@ -257,31 +253,21 @@ witherDB uses code-aware BM25.
 It does not use vector search, SPLADE, embeddings, or HNSW.
 
 ```text
-Agent query
+Query + optional path and source position
     ↓
-Resolve project, workflow, branch, and worktree
+Select visible memory versions at one branch snapshot
     ↓
-Apply branch visibility
+Resolve worktree scope, or use explicit paths and text if syntax facts are unavailable
     ↓
-Apply code scope from files, symbols, and imports
+Match query tokens against memory postings and score with BM25
     ↓
-Tokenize code-aware terms
+Check current dependencies and trust before the result limit
     ↓
-Retrieve BM25 candidates
-    ↓
-Apply file freshness and verification rules
-    ↓
-Return ranked memories with score details
+Return ranked memories with evidence and scope details
 ```
 
-The tokenizer preserves exact forms and splits:
-
-- `camelCase`
-- `snake_case`
-- File paths.
-- Symbols.
-- Error codes.
-- Shell commands.
+The tokenizer splits paths and qualified names into terms. The scope filter uses their exact forms.
+The tokenizer keeps compound identifiers and error codes such as `TS2345`.
 
 Go calculates BM25 scores.
 
@@ -491,7 +477,7 @@ These decisions remain open:
 - Exact PostgreSQL schema.
 - Exact MCP transport configuration.
 - Supported agent hook adapters.
-- Language parser set and parser library.
+- Parser coverage beyond the initial Go adapter.
 - Memory promotion policy.
 - Branch merge conflict policy.
 - Cache invalidation protocol.
