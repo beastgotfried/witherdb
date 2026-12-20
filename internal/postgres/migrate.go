@@ -16,9 +16,9 @@ var migrationFiles embed.FS
 
 // Migration is one ordered PostgreSQL migration.
 type Migration struct {
-	Version int64
-	Name    string
-	SQL     string
+	Version int64  `json:"version"`
+	Name    string `json:"name"`
+	SQL     string `json:"sql"`
 }
 
 func Migrations() ([]Migration, error) {
@@ -54,49 +54,44 @@ func Migrations() ([]Migration, error) {
 	return migrations, nil
 }
 
-// Apply applies all pending migrations in independent transactions.
+// Apply serializes migration discovery and execution in one transaction.
 func Apply(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
-		version bigint PRIMARY KEY,
-		name text NOT NULL,
-		applied_at timestamptz NOT NULL DEFAULT now()
-	)`); err != nil {
-		return fmt.Errorf("ensure schema_migrations: %w", err)
-	}
-
 	migrations, err := Migrations()
 	if err != nil {
 		return err
 	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin migrations: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(78239164120829331)`); err != nil {
+		return fmt.Errorf("lock migrations: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+  version bigint PRIMARY KEY,
+  name text NOT NULL DEFAULT '',
+  applied_at timestamptz NOT NULL DEFAULT now()
+ ); ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("ensure schema_migrations: %w", err)
+	}
 	for _, migration := range migrations {
 		var applied bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)`, migration.Version).Scan(&applied); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)`, migration.Version).Scan(&applied); err != nil {
 			return fmt.Errorf("check migration %s: %w", migration.Name, err)
 		}
 		if applied {
 			continue
 		}
-		if err := applyOne(ctx, db, migration); err != nil {
-			return err
+		if _, err := tx.ExecContext(ctx, migration.SQL); err != nil {
+			return fmt.Errorf("execute migration %s: %w", migration.Name, err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, migration.Version, migration.Name); err != nil {
+			return fmt.Errorf("record migration %s: %w", migration.Name, err)
 		}
 	}
-	return nil
-}
-
-func applyOne(ctx context.Context, db *sql.DB, migration Migration) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin migration %s: %w", migration.Name, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, migration.SQL); err != nil {
-		return fmt.Errorf("execute migration %s: %w", migration.Name, err)
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, migration.Version, migration.Name); err != nil {
-		return fmt.Errorf("record migration %s: %w", migration.Name, err)
-	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit migration %s: %w", migration.Name, err)
+		return fmt.Errorf("commit migrations: %w", err)
 	}
 	return nil
 }
