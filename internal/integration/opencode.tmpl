@@ -1,0 +1,46 @@
+import { spawn } from "node:child_process";
+const executable = __EXECUTABLE__;
+const host = "opencode";
+__INVOKE__
+export const WitherDB = async ({ client, directory }) => {
+  const identities = new Map();
+  const identity = async (id) => {
+    if (identities.has(id)) return identities.get(id);
+    const pending = (async () => {
+      let parent;
+      try { parent = (await client.session.get({ path: { id } })).data?.parentID; } catch {}
+      const value = { sessionID: parent || id, runID: id, parentID: parent || "", cwd: directory };
+      await invoke(parent ? "substart" : "start", value);
+      return value;
+    })();
+    identities.set(id, pending);
+    return pending;
+  };
+  return {
+    event: async ({ event }) => {
+      if (event.type === "session.created") await identity(event.properties.info.id);
+      if (event.type === "session.deleted") {
+        const info = event.properties.info;
+        const value = await identities.get(info.id) || { sessionID: info.parentID || info.id, runID: info.id, parentID: info.parentID || "", cwd: directory };
+        await invoke(value.parentID ? "subend" : "end", value);
+        identities.delete(info.id);
+      }
+      if (event.type === "message.part.updated") {
+        const part = event.properties.part;
+        if (part.type === "tool" && part.state.status === "error") {
+          await invoke("failure", { ...(await identity(part.sessionID)), tool: part.tool, callID: part.callID, args: part.state.input, error: part.state.error, isError: true });
+        }
+      }
+    },
+    "tool.execute.before": async (input, output) => {
+      const response = await invoke("pre", { ...(await identity(input.sessionID)), tool: input.tool, callID: input.callID, args: output.args });
+      if (response.warning) {
+        try { await client.app.log({ body: { service: "witherdb", level: "warn", message: response.warning } }); } catch {}
+      }
+      if (response.block === true) throw new Error(response.reason || "Action blocked by witherDB");
+    },
+    "tool.execute.after": async (input, output) => {
+      await invoke("post", { ...(await identity(input.sessionID)), tool: input.tool, callID: input.callID, args: input.args, metadata: { exit: output.metadata?.exit } });
+    }
+  };
+};

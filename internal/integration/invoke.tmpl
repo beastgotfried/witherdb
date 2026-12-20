@@ -1,0 +1,29 @@
+function invoke(phase, payload) {
+  return new Promise((resolve) => {
+    let body;
+    try { body = JSON.stringify(payload); } catch { resolve({ warning: "witherDB hook unavailable" }); return; }
+    if (Buffer.byteLength(body) > 1048576) { resolve({ warning: "witherDB hook input too large" }); return; }
+    let child;
+    try { child = spawn(executable, ["hook", host, phase], { stdio: ["pipe", "pipe", "ignore"], shell: false }); }
+    catch { resolve({ warning: "witherDB hook unavailable" }); return; }
+    let output = [], size = 0, finished = false;
+    const finish = (result) => { if (!finished) { finished = true; clearTimeout(timer); resolve(result); } };
+    const timer = setTimeout(() => { child.kill(); finish({ warning: "witherDB hook timed out" }); }, 5000);
+    child.on("error", () => finish({ warning: "witherDB hook unavailable" }));
+    child.stdin.on("error", () => {});
+    child.stdout.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 1048576) { child.kill(); finish({ warning: "witherDB hook output too large" }); }
+      else output.push(chunk);
+    });
+    child.on("close", (code) => {
+      if (code !== 0) { finish({ warning: "witherDB hook unavailable" }); return; }
+      try {
+        const text = Buffer.concat(output).toString("utf8");
+        const value = text.trim() ? JSON.parse(text) : {};
+        finish(value && typeof value === "object" && !Array.isArray(value) ? value : { warning: "witherDB hook returned invalid JSON" });
+      } catch { finish({ warning: "witherDB hook returned invalid JSON" }); }
+    });
+    child.stdin.end(body);
+  });
+}

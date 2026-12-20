@@ -1,0 +1,21 @@
+import { spawn } from "node:child_process";
+const executable = __EXECUTABLE__;
+const host = "pi";
+__INVOKE__
+export default function (pi) {
+  const payload = (event, ctx) => ({
+    session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd,
+    toolName: event.toolName, toolCallId: event.toolCallId, input: event.input,
+    isError: event.isError, structuredContent: { exit_code: event.structuredContent?.exit_code }
+  });
+  pi.on("session_start", async (event, ctx) => { await invoke("start", payload(event, ctx)); });
+  pi.on("session_shutdown", async (event, ctx) => { await invoke("end", payload(event, ctx)); });
+  pi.on("tool_call", async (event, ctx) => {
+    const response = await invoke("pre", payload(event, ctx));
+    if (response.warning && ctx.hasUI) ctx.ui.notify(response.warning, "warning");
+    if (response.block === true) return { block: true, reason: response.reason };
+  });
+  pi.on("tool_result", async (event, ctx) => {
+    await invoke(event.isError === true ? "failure" : "post", payload(event, ctx));
+  });
+}
