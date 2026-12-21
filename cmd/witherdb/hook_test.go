@@ -96,7 +96,10 @@ func TestCompiledHooksAndExec(t *testing.T) {
 	if !strings.Contains(call("pre", "unavailable", nil), "GATE_UNAVAILABLE") {
 		t.Fatal("no daemon must allow")
 	}
-	if strings.TrimSpace(call("start", "", nil)) != "{}" || strings.TrimSpace(call("pre", "first", nil)) != "{}" {
+	startResult := call("start", "", nil)
+	firstResult := call("pre", "first", nil)
+	if !strings.Contains(startResult, `"lease_id"`) || !strings.Contains(firstResult, `"lease_id"`) {
+		t.Logf("start=%s first=%s", startResult, firstResult)
 		t.Fatal("registration or first check failed")
 	}
 	call("post", "first", 1)
@@ -125,7 +128,7 @@ func TestCompiledHooksAndExec(t *testing.T) {
 		t.Fatal("receipt lost on restart")
 	}
 	write("package test\nfunc Changed() {}\n")
-	if strings.TrimSpace(call("pre", "changed", nil)) != "{}" {
+	if !strings.Contains(call("pre", "changed", nil), `"lease_id"`) {
 		t.Fatal("blocked changed code")
 	}
 	if strings.Contains(invoke(0, `{"session_id":"s","session_id":"bad"}`, "hook", "claude", "pre"), "deny") {

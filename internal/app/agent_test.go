@@ -123,12 +123,14 @@ func TestHostSession(t *testing.T) {
 	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM action_attempts").Scan(&n); err != nil || n != 1 {
 		t.Fatalf("attempts=%d, %v", n, err)
 	}
-	tool(a, "failure", "8", nil, hooks.Allow, "a.go")
-	tool(a, "failure", "9", &pass, hooks.Allow, "a.go")
-	tool(a, "pre", "10", nil, hooks.HardBlock, "a.go")
+	tool(a, "pre", "8", nil, hooks.HardBlock, "a.go")
+	tool(a, "failure", "8", &fail, hooks.Allow, "a.go")
+	tool(a, "post", "9", &pass, hooks.Allow, "a.go")
+	tool(a, "pre", "10", nil, hooks.SoftWarn)
 	if _, err := s.Merge(ctx, p.ID, a.Branch); err == nil {
 		t.Fatal("merged an active session")
 	}
+	child.LeaseID = "child"
 	if err := s.EndRun(ctx, a, child, "child"); err != nil {
 		t.Fatal(err)
 	}
@@ -137,6 +139,7 @@ func TestHostSession(t *testing.T) {
 	}
 	tool(b, "pre", "11", nil, hooks.Allow, "a.go")
 	begin(input, "second")
+	input.LeaseID = "first"
 	if err := s.EndRun(ctx, root, input, "first"); err != nil {
 		t.Fatal(err)
 	}
@@ -165,10 +168,12 @@ func TestRunExpiryAndRecovery(t *testing.T) {
 		t.Fatal("renewed expired lease", err)
 	}
 	restarted := New(s.DB)
-	if next, err := restarted.BeginRun(ctx, p, a, "next"); err != nil || next.Branch != run.Branch {
+	next, err := restarted.BeginRun(ctx, p, a, "next")
+	if err != nil || next.Branch != run.Branch {
 		t.Fatal("restart", err)
 	}
-	if err := restarted.EndRun(ctx, run, a, ""); err != nil {
+	a.LeaseID = "next"
+	if err := restarted.EndRun(ctx, next, a, "next"); err != nil {
 		t.Fatal(err)
 	}
 	if err := restarted.Drop(ctx, p.ID, run.Branch); err != nil {
@@ -176,6 +181,58 @@ func TestRunExpiryAndRecovery(t *testing.T) {
 	}
 	if _, err := s.BeginRun(ctx, p, a, "again"); err == nil {
 		t.Fatal("reopened dropped branch")
+	}
+}
+
+func TestUnknownEndDoesNotCloseActiveSession(t *testing.T) {
+	ctx, s, p := fixture(t)
+	a := AgentEvent{Host: "claude", Phase: "start", Event: integration.Event{CWD: p.Root, SessionID: "s", RunID: "s"}}
+	run, err := s.BeginRun(ctx, p, a, "lease")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := a
+	unknown.Phase = "end"
+	unknown.Event.SessionID = "other"
+	unknown.Event.RunID = "other"
+	if err := s.EndRun(ctx, run, unknown, ""); err != nil {
+		t.Fatal(err)
+	}
+	var active int
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM agent_sessions WHERE branch=$1 AND ended_at IS NULL`, run.Branch).Scan(&active); err != nil || active != 1 {
+		t.Fatalf("active sessions=%d, %v", active, err)
+	}
+}
+
+func TestTypedFailureWithoutExitCreatesReceipt(t *testing.T) {
+	ctx, s, p := fixture(t)
+	a := AgentEvent{Host: "claude", Phase: "start", Event: integration.Event{CWD: p.Root, SessionID: "typed", RunID: "typed"}}
+	run, err := s.BeginRun(ctx, p, a, "lease")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(p.Root, "typed.go")
+	if err := os.WriteFile(file, []byte("package typed\nfunc F() {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	pre := a
+	pre.Phase = "pre"
+	pre.Event.ToolName = "Bash"
+	pre.Event.Action = "go test ./..."
+	pre.Event.ToolID = "typed-tool"
+	pre.Event.Files = []string{"typed.go"}
+	if got, err := s.AgentTool(ctx, run, pre); err != nil || got.Decision != hooks.Allow {
+		t.Fatal(got, err)
+	}
+	failure := pre
+	failure.Phase = "failure"
+	failure.Event.Failed = true
+	failure.Event.Evidence = "host reported test failure"
+	if got, err := s.AgentTool(ctx, run, failure); err != nil || got.Decision != hooks.Allow {
+		t.Fatal(got, err)
+	}
+	if got, err := s.AgentTool(ctx, run, pre); err != nil || got.Decision == hooks.Allow {
+		t.Fatal(got, err)
 	}
 }
 

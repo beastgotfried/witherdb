@@ -110,7 +110,9 @@ func setup(ctx context.Context, args []string) error {
 func serveMCP() error {
 	db, err := postgres.Pool(os.Getenv("WITHERDB_DATABASE_URL"))
 	if err != nil {
-		return mcp.NewServer().ServeStdio(os.Stdin, os.Stdout)
+		return (&mcp.Server{Call: func(context.Context, string, json.RawMessage) (any, error) {
+			return nil, errors.New("witherDB database is unavailable")
+		}}).ServeStdio(os.Stdin, os.Stdout)
 	}
 	defer db.Close()
 	service := app.New(db)
@@ -150,6 +152,12 @@ func dispatch(ctx context.Context, service *app.Service, op string, data json.Ra
 			return nil, err
 		}
 		q.Branch = branch
+	} else if q.Branch == "" {
+		if branch, err := service.CurrentBranch(ctx, p); err == nil {
+			q.Branch = branch
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
 	}
 	return service.Call(ctx, p, op, q)
 }

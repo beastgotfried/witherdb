@@ -59,7 +59,7 @@ go test ./...
 go run ./cmd/witherdb
 ```
 
-The service currently exposes `GET /healthz`, pre-tool and post-tool hook endpoints, and an MCP stdio server.
+The service exposes `GET /healthz`, authenticated daemon hooks, durable session branches, action checks, event recording, AST indexing, cleanup, and an MCP stdio server.
 
 ## Local daemon
 
@@ -84,9 +84,9 @@ The daemon uses loopback HTTP. It does not install a login service or edit agent
 Use an absolute, private `WITHERDB_RUNTIME_DIR` to isolate a test instance. Set the same value for each command.
 Keep the runtime files out of the repository.
 
-See the [daemon API](integrations/README.md) for session leases, authentication, and overload behavior.
-The daemon counts post-tool requests in memory. It does not queue or persist events yet.
-Pre-tool checks return a degraded allow until a policy engine is available.
+See the [daemon API](integrations/README.md) for session leases, authentication, overload behavior, and host limitations.
+The daemon persists lifecycle and tool events when PostgreSQL is configured.
+It returns a degraded allow when PostgreSQL is unavailable.
 
 The `serve` command starts a separate HTTP service without daemon authentication. For local tests, use `serve --address 127.0.0.1:8080`.
 The `mcp` command uses standard input and output.
@@ -102,5 +102,5 @@ It covers new and old laptops, macOS, Linux, Windows, VMs, containers, local age
 go run ./cmd/witherdb mcp
 ```
 
-The MCP server exposes the first `wither_query` and `wither_check_action` tool definitions.
-Persistence and gate decisions follow in later milestones.
+The MCP server exposes memory, branch, session, query, action, and reporting tools.
+An unavailable MCP action check returns a successful degraded allow.

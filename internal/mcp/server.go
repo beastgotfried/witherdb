@@ -19,14 +19,12 @@ type request struct {
 	Method  string          `json:"method"`
 	Params  json.RawMessage `json:"params,omitempty"`
 }
-
 type response struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id"`
 	Result  any             `json:"result,omitempty"`
 	Error   *rpcError       `json:"error,omitempty"`
 }
-
 type rpcError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
@@ -99,19 +97,26 @@ func (s *Server) handle(ctx context.Context, data []byte) *response {
 			res.Error = &rpcError{-32602, err.Error()}
 			break
 		}
+		if name == "check_action" && s.Call == nil {
+			res.Result = map[string]any{"isError": false, "content": []map[string]string{{"type": "text", "text": `{"decision":"allow","degraded":true,"reason":"GATE_UNAVAILABLE"}`}}}
+			break
+		}
 		text := "witherDB is unavailable. Check project registration and database connectivity."
 		success := false
 		if s.Call != nil {
-			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			defer cancel()
-			value, err := s.Call(ctx, name, bytes.Clone(args))
-			if err == nil {
-				if b, err := json.Marshal(value); err == nil {
+			callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			value, callErr := s.Call(callCtx, name, bytes.Clone(args))
+			cancel()
+			if callErr == nil {
+				if b, marshalErr := json.Marshal(value); marshalErr == nil {
 					text = string(b)
 					success = true
 				}
+			} else if name == "check_action" {
+				text = `{"decision":"allow","degraded":true,"reason":"GATE_UNAVAILABLE"}`
+				success = true
 			} else {
-				text = err.Error()
+				text = callErr.Error()
 			}
 		}
 		res.Result = map[string]any{"isError": !success, "content": []map[string]string{{"type": "text", "text": text}}}

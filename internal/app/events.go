@@ -72,10 +72,13 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		result = "rejected"
 	}
 	verification := q.Observed && (q.Tool == "test" || q.Tool == "build" || q.Tool == "lint")
-	failure := rejected || (verification && q.ExitCode != nil && *q.ExitCode != 0)
+	failure := rejected || (verification && ((q.ExitCode != nil && *q.ExitCode != 0) || q.Failed))
 	evidence := ""
 	if failure || !q.Observed {
 		evidence = gate.Redact(q.Evidence, 512)
+		if failure && evidence == "" && q.Failed {
+			evidence = "host reported tool failure"
+		}
 		if evidence == "" && q.ExitCode != nil && failure {
 			evidence = fmt.Sprintf("%s exited with status %d", q.Tool, *q.ExitCode)
 		}

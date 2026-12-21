@@ -83,15 +83,20 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 		return app.Unavailable(), ctx.Err()
 	}
 	if input.Phase == "end" || input.Phase == "subend" {
+		if input.LeaseID == "" {
+			return hooks.Response{Decision: hooks.Allow}, nil
+		}
 		a.leases.mu.Lock()
 		current, ok := a.leases.entries[key]
 		a.leases.mu.Unlock()
-		if err := a.service.EndRun(ctx, p, input, current.id); err != nil {
+		if !ok || current.id != input.LeaseID {
+			return hooks.Response{Decision: hooks.Allow}, nil
+		}
+		input.LeaseID = current.id
+		if err := a.service.EndRun(ctx, p, input, input.LeaseID); err != nil {
 			return app.Unavailable(), err
 		}
-		if ok {
-			a.leases.end(key, current.id)
-		}
+		a.leases.end(key, current.id)
 		return hooks.Response{Decision: hooks.Allow}, nil
 	}
 	var raw [16]byte
@@ -119,9 +124,12 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 		}
 	}
 	if input.Phase == "start" || input.Phase == "substart" {
-		return hooks.Response{Decision: hooks.Allow}, nil
+		return hooks.Response{Decision: hooks.Allow, LeaseID: id}, nil
 	}
 	d, err := a.service.AgentTool(ctx, p, input)
+	if err == nil && !d.Degraded {
+		d.LeaseID = id
+	}
 	if err == nil && input.Phase != "pre" {
 		a.observed.Add(1)
 		if a.refresh != nil && len(e.Files) > 0 {

@@ -27,6 +27,7 @@ const (
 
 type Response struct {
 	Decision  Decision `json:"decision"`
+	LeaseID   string   `json:"lease_id,omitempty"`
 	Reason    string   `json:"reason,omitempty"`
 	Degraded  bool     `json:"degraded,omitempty"`
 	ReceiptID string   `json:"receipt_id,omitempty"`
@@ -61,7 +62,7 @@ func ParseResponse(data []byte) (Response, error) {
 			if _, ok := v.(bool); !ok {
 				return Response{}, invalid
 			}
-		case "decision", "reason", "evidence", "receipt_id", "freshness":
+		case "decision", "reason", "evidence", "receipt_id", "freshness", "lease_id":
 			if _, ok := v.(string); !ok {
 				return Response{}, invalid
 			}

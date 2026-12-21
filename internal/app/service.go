@@ -157,8 +157,13 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 		return codeindex.Resolve(ctx, s.DB, p.ID, p.Root, q.Files[0], max(q.Line, 1), max(q.Column, 1))
 	case "check_action":
 		return s.check(ctx, p, q)
-	case "record", "reject":
-		return s.record(ctx, p, q, op == "reject")
+	case "record":
+		return s.record(ctx, p, q, false)
+	case "reject":
+		if q.Source != "trusted_reviewer" {
+			return nil, errors.New("reject requires trusted reviewer authorization")
+		}
+		return s.record(ctx, p, q, true)
 	case "record_dead_end":
 		return s.byID(ctx, p, q.EventID)
 	case "report_warn_outcome":

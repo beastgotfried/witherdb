@@ -469,29 +469,21 @@ Priority benchmarks are:
 
 Implemented now:
 
-- Go module.
-- Local daemon start, status, stop, and foreground mode.
-- Go HTTP health and hook protocol endpoints.
-- Temporary session leases and an aggregate post-tool counter. No durable event queue or gate rules yet.
-- MCP stdio handshake and tool discovery.
-- Pure-Go code-aware BM25 index.
-- BM25 unit tests.
-- Basic repository README.
+- Go CLI, PostgreSQL migrations, project registration, and durable memory branches.
+- Authenticated loopback daemon with bounded concurrency, lifecycle leases, expiry, and restart recovery.
+- Native host installers and codecs for Claude, Codex, Cursor, Grok, Gemini, Devin, Windsurf, Pi, and OpenCode.
+- Automatic pre-tool checks, post-tool observations, objective failure receipts, dependency freshness, and exact hard blocks.
+- Session-scoped MCP operations, branch isolation, one-time overrides, branch merges, and conflict reporting.
+- Content-addressed Go AST indexing, scoped BM25 retrieval, bounded LRU caches, retention cleanup, and benchmark drivers.
+- Fail-open degraded behavior for unavailable databases, malformed responses, overload, and timeout.
 
-Planned next:
+Not implemented:
 
-1. PostgreSQL connection and schema boundary.
-2. Project, workflow, task, branch, and worktree records.
-3. Memory write and read operations.
-4. MCP tool execution.
-5. Host-specific pre-tool and post-tool adapters.
-6. Failure receipts and action fingerprints.
-7. File-hash freshness checks.
-8. AST-derived code index.
-9. Branch merge and conflict handling.
-10. Benchmark adapters.
-11. Web control plane.
-12. Containerized deployment.
+1. Web control plane.
+2. Live enforcement tests against each external host release.
+3. A trusted reviewer authentication service. The CLI reject operation therefore requires a future trusted caller and is not an agent-facing capability.
+4. A durable local spool for events during PostgreSQL outages. The host continues, but unavailable events are not replayed.
+5. Production throughput guarantees. Local load exercises report observed overload and correctness results only.
 
 ## 16. Architecture invariants
 

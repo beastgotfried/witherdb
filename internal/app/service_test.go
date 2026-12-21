@@ -193,6 +193,16 @@ func TestQueryCacheRechecksWorktreeAndBranch(t *testing.T) {
 	}
 }
 
+func TestRejectNeedsTrustedReviewer(t *testing.T) {
+	ctx, s, p := fixture(t)
+	if _, err := s.Call(ctx, p, "reject", Request{Action: "go test ./...", Kind: "CMD", Evidence: "agent claim", Source: "reviewer"}); err == nil {
+		t.Fatal("untrusted rejection accepted")
+	}
+	if _, err := s.Call(ctx, p, "reject", Request{Action: "go test ./...", Kind: "CMD", Evidence: "trusted finding", Source: "trusted_reviewer"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestObservationIsNotProof(t *testing.T) {
 	ctx, s, p := fixture(t)
 	code := 1
@@ -206,6 +216,7 @@ func TestObservationIsNotProof(t *testing.T) {
 		}
 	}
 	q := Request{Action: "test", Evidence: "Authorization: Bearer private"}
+	q.Source = "trusted_reviewer"
 	if _, err := s.Call(ctx, p, "reject", q); err != nil {
 		t.Fatal(err)
 	}

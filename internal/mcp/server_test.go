@@ -34,6 +34,28 @@ func TestToolRouting(t *testing.T) {
 	}
 }
 
+func TestUnavailableCheckFailsOpen(t *testing.T) {
+	input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wither_check_action","arguments":{"action":"go test"}}}` + "\n"
+	var out bytes.Buffer
+	if err := NewServer().ServeStdio(strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), `"isError":true`) || !strings.Contains(out.String(), `degraded`) {
+		t.Fatal(out.String())
+	}
+}
+
+func TestUnavailableQueryRemainsError(t *testing.T) {
+	input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wither_query","arguments":{"query":"x"}}}` + "\n"
+	var out bytes.Buffer
+	if err := NewServer().ServeStdio(strings.NewReader(input), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"isError":true`) {
+		t.Fatal(out.String())
+	}
+}
+
 func TestServeStdioInitializeAndTools(t *testing.T) {
 	input := `{"jsonrpc":"2.0","id":1,"method":"initialize"}` + "\n" + `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"
 	var output bytes.Buffer

@@ -103,12 +103,14 @@ An unavailable, timed-out, or malformed check returns this degraded JSON allow:
 `--kind CMD|EDIT|MIGRATION|DEPLOY`, and `--tool test|build|lint`. Their JSON names
 are `files`, `evidence`, `event_id`, `kind`, and `tool`.
 
-`reject ACTION --evidence TEXT` dispatches to `reject` with `source: "reviewer"`.
-It accepts repeated `--file` and represents an explicit review rejection.
+`reject ACTION --evidence TEXT` is reserved for a future trusted reviewer boundary.
+The CLI rejects this operation because a self-asserted reviewer string cannot create verified failure evidence.
 `feedback RECEIPT_ID OUTCOME` dispatches to `report_warn_outcome` with `receipt_id`
 and `outcome`. The application validates the supported outcome vocabulary.
 
 `stats`, `events`, and `receipts` dispatch to operations of the same name.
+`session list` shows durable host sessions and their private branches.
+`override RECEIPT_ID --override-reason REASON` authorizes one active-session retry for five minutes.
 `events` accepts a positive integer `--limit`.
 
 ## Execute through the gate

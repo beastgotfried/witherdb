@@ -15,10 +15,11 @@ import (
 )
 
 type AgentEvent struct {
-	Host   string            `json:"host"`
-	Phase  string            `json:"phase"`
-	Parent string            `json:"parent_branch"`
-	Event  integration.Event `json:"event"`
+	Host    string            `json:"host"`
+	Phase   string            `json:"phase"`
+	Parent  string            `json:"parent_branch"`
+	LeaseID string            `json:"lease_id,omitempty"`
+	Event   integration.Event `json:"event"`
 }
 
 func (a AgentEvent) Validate() error {
@@ -27,7 +28,7 @@ func (a AgentEvent) Validate() error {
 			return errors.New("missing or invalid host identity")
 		}
 	}
-	if !integration.Supports(a.Host, a.Phase) || len(a.Event.ParentID) > 256 || len(a.Event.ToolID) > 1024 || len(a.Parent) > 1024 || a.Event.ParentID == a.Event.RunID || gate.Redact(a.Event.SessionID, 256) != a.Event.SessionID || gate.Redact(a.Event.RunID, 256) != a.Event.RunID {
+	if !integration.Supports(a.Host, a.Phase) || len(a.Event.ParentID) > 256 || len(a.Event.ToolID) > 1024 || len(a.Parent) > 1024 || len(a.LeaseID) > 64 || a.Event.ParentID == a.Event.RunID || gate.Redact(a.Event.SessionID, 256) != a.Event.SessionID || gate.Redact(a.Event.RunID, 256) != a.Event.RunID {
 		return errors.New("invalid host or run")
 	}
 	if !filepath.IsAbs(a.Event.CWD) || len(a.Event.Files) > gate.MaxFiles || len(a.Event.Action) > 65536 || len(a.Event.ToolName) > 256 {
@@ -158,14 +159,8 @@ func (s *Service) EndRun(ctx context.Context, p Project, a AgentEvent, lease str
 	if err = postgres.PinEvidence(ctx, tx); err != nil {
 		return err
 	}
-	if lease == "" {
-		err = tx.QueryRowContext(ctx, `SELECT lease_id FROM agent_sessions WHERE project_id=$1 AND branch=$2 AND ended_at IS NULL`, p.ID, p.Branch).Scan(&lease)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
+	if lease == "" || a.LeaseID != lease {
+		return nil
 	}
 	row, err := tx.ExecContext(ctx, `UPDATE agent_sessions SET ended_at=clock_timestamp() WHERE project_id=$1 AND host=$2 AND session_id=$3 AND run_id=$4 AND worktree_path=$5 AND lease_id=$6 AND ended_at IS NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.Root, lease)
 	if err != nil {

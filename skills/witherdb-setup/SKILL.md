@@ -7,9 +7,9 @@ description: Set up witherDB for an AI coding agent host, verify the local runti
 
 Use this skill when a user wants to install or connect witherDB.
 
-The current CLI supports a per-user daemon without PostgreSQL. Steps 4 and 6 are sufficient for a daemon check.
-The database and host adapters below describe the target deployment. Check installed capabilities before you change any host settings.
-This version does not install plugins or enforce hard blocks.
+The current CLI supports a per-user daemon without PostgreSQL and a PostgreSQL-backed durable runtime.
+Steps 4 and 6 verify the daemon. Steps 5, 7, and 8 verify database persistence and host hooks.
+The installer writes native hooks or plugins, but live host enforcement still requires a host-specific test.
 
 ## Safety rules
 
@@ -211,8 +211,9 @@ This creates:
 
 The initial config stores non-secret local settings.
 
-Use a secret manager for `WITHERDB_DATABASE_URL` if a future service needs database access.
-Never commit this value. The current `serve` command validates the URL but does not open a database connection.
+Set `WITHERDB_DATABASE_URL` through a secret manager or private process environment.
+Never commit this value.
+Run `witherdb migrate` before `witherdb project add .`.
 
 ## Step 6: Start witherd
 
@@ -273,7 +274,8 @@ curl -fsS -X POST http://127.0.0.1:8080/v1/hooks/post-tool \
 ```
 
 Expect a degraded allow before the tool call and `observed` after the call.
-This test does not verify a durable event queue or action enforcement.
+This standalone test does not verify durable events or action enforcement.
+For durable mode, install a host hook and test a temporary failure, an unchanged retry, a changed dependency, and database outage.
 The separate daemon requires authentication for hooks, session leases, and statistics. Its health endpoint needs no credential.
 A runtime error must not block the tool. The adapter must preserve the host's own permission checks.
 

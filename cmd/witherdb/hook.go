@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/beastgotfried/witherdb/internal/app"
@@ -28,9 +29,15 @@ func hook(args []string, in io.Reader, out io.Writer) error {
 				e.CWD, _ = os.Getwd()
 			}
 			e.Evidence = gate.Redact(e.Evidence, 512)
-			event := app.AgentEvent{Host: host, Phase: phase, Parent: os.Getenv("WITHERDB_BRANCH"), Event: e}
+			dir, _ := daemon.RuntimeDir()
+			leaseID := e.LeaseID
+			if leaseID == "" && phase != "end" && phase != "subend" {
+				leaseID = loadLease(dir, host, e.SessionID, e.RunID)
+			}
+			event := app.AgentEvent{Host: host, Phase: phase, Parent: os.Getenv("WITHERDB_BRANCH"), LeaseID: leaseID, Event: e}
 			if event.Validate() == nil {
 				decision = sendHook(event)
+				saveLease(dir, event, decision)
 			}
 		}
 	}
@@ -40,6 +47,32 @@ func hook(args []string, in io.Reader, out io.Writer) error {
 		decision.Reason += "; receipt: " + decision.ReceiptID + "; evidence: " + decision.Evidence
 	}
 	return integration.Respond(host, phase, decision, out)
+}
+
+func leaseFile(dir, host, session, run string) string {
+	return filepath.Join(dir, "lease-"+gate.Digest([]byte(host+"\x00"+session+"\x00"+run))+".json")
+}
+func loadLease(dir, host, session, run string) string {
+	if dir == "" {
+		return ""
+	}
+	data, err := os.ReadFile(leaseFile(dir, host, session, run))
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+func saveLease(dir string, event app.AgentEvent, response hooks.Response) {
+	if dir == "" {
+		return
+	}
+	path := leaseFile(dir, event.Host, event.Event.SessionID, event.Event.RunID)
+	if response.LeaseID != "" {
+		_ = os.WriteFile(path, []byte(response.LeaseID), 0600)
+	}
+	if event.Phase == "end" || event.Phase == "subend" {
+		_ = os.Remove(path)
+	}
 }
 
 func sendHook(event app.AgentEvent) hooks.Response {

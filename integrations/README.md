@@ -50,14 +50,19 @@ The daemon accepts at most 32 concurrent session and hook handlers. Each hook bo
 - Invalid session or post-tool requests return HTTP 400. Oversized bodies on these routes return HTTP 413.
 - Requests to the daemon API without a valid credential return HTTP 401. Only `GET /healthz` is public.
 
-`GET /_witherd/stats` returns the live lease count (`live_leases`) and accepted post-tool request count (`observed`).
-It requires the daemon bearer token. A restart resets the counters. The daemon does not retain hook payloads.
-The standalone `serve` command exposes health and test hooks without daemon authentication. It does not expose sessions or daemon controls.
+`GET /_witherd/stats` returns leases, observed events, degraded responses, hard blocks, warnings, cache counts, and pool pressure.
+It requires the daemon bearer token. A restart resets in-memory counters and caches.
+Post-tool results, failure receipts, session branches, and memory records persist in PostgreSQL.
+The standalone `serve` command exposes health and test hooks without daemon authentication.
 Use `serve --address 127.0.0.1:8080` only for local tests.
 
-Only an explicit `hard_block` from the daemon can request a denial. This release has no receipt policy yet.
+Only an explicit `hard_block` from the daemon can request a denial.
+Timeouts, overload, malformed replies, and database errors return a degraded allow.
 On timeout, overload, malformed output, or daemon failure, let the host apply its normal permissions. Never grant extra permissions.
 Report degraded checks separately from successful checks. Do not send secrets, full output, or transcripts.
 
 The integration targets are Claude Code, Codex CLI, Cursor, Gemini CLI, Devin, OpenCode, Pi, and Windsurf.
-Each adapter needs a real host test for tool coverage, denial, and fail-open behavior.
+Installer and codec tests cover generated commands, but live host enforcement remains unverified.
+OpenCode and Pi use plugin callbacks for lifecycle and tool events.
+MCP session scoping requires the host launcher to provide `WITHERDB_HOST`, `WITHERDB_SESSION_ID`, and `WITHERDB_RUN_ID`.
+Without those variables, MCP uses the selected `WITHERDB_BRANCH`.

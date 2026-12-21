@@ -16,11 +16,11 @@ import (
 var ErrBlocked = errors.New("witherdb blocked the action")
 
 type Event struct {
-	SessionID, RunID, ParentID, ToolID, ToolName, Action, CWD string
-	Files                                                     []string
-	ExitCode                                                  *int
-	Evidence                                                  string
-	Failed                                                    bool
+	SessionID, RunID, ParentID, ToolID, ToolName, Action, CWD, LeaseID string
+	Files                                                              []string
+	ExitCode                                                           *int
+	Evidence                                                           string
+	Failed                                                             bool
 }
 
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
@@ -54,7 +54,7 @@ func Decode(name, phase string, input []byte) (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	e := Event{SessionID: str(m, "session_id"), RunID: str(m, "run_id"), ParentID: str(m, "parent_id", "parent_session_id"), ToolID: str(m, "tool_use_id", "tool_call_id"), ToolName: str(m, "tool_name"), CWD: str(m, "cwd")}
+	e := Event{SessionID: str(m, "session_id"), RunID: str(m, "run_id"), ParentID: str(m, "parent_id", "parent_session_id"), ToolID: str(m, "tool_use_id", "tool_call_id"), ToolName: str(m, "tool_name"), CWD: str(m, "cwd"), LeaseID: str(m, "lease_id")}
 	argsValue := value(m, "tool_input", "input")
 	args := object(argsValue)
 	result := firstObject(m, "tool_response", "tool_result", "result")
@@ -66,6 +66,7 @@ func Decode(name, phase string, input []byte) (Event, error) {
 			e.RunID = id
 		}
 	case "grok":
+		e.LeaseID = str(m, "lease_id", "leaseId")
 		e.SessionID = str(m, "sessionId")
 		e.RunID = str(m, "runId", "agentId", "subagentId")
 		e.ParentID = str(m, "parentId", "parentSessionId")
@@ -94,12 +95,14 @@ func Decode(name, phase string, input []byte) (Event, error) {
 		}
 		e.CWD = str(args, "cwd")
 	case "pi":
+		e.LeaseID = str(m, "lease_id", "leaseId")
 		e.ToolID = str(m, "toolCallId")
 		e.ToolName = str(m, "toolName")
 		argsValue = value(m, "input")
 		args = object(argsValue)
 		result = firstObject(m, "structuredContent", "details")
 	case "opencode":
+		e.LeaseID = str(m, "leaseID")
 		e.SessionID = str(m, "sessionID")
 		e.RunID = str(m, "runID")
 		e.ParentID = str(m, "parentID")
@@ -212,6 +215,9 @@ func Respond(name, phase string, decision hooks.Response, out io.Writer) error {
 	}
 	warning := decision.Decision == hooks.SoftWarn || decision.Degraded
 	response := map[string]any{}
+	if decision.LeaseID != "" {
+		response["lease_id"] = decision.LeaseID
+	}
 	switch name {
 	case "claude", "codex":
 		if deny {

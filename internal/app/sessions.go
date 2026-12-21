@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -53,6 +54,32 @@ func (s *Service) SessionBranch(ctx context.Context, p Project, host, session, r
 		return "", errors.New("no active host session for this worktree")
 	}
 	return branch, nil
+}
+
+func (s *Service) CurrentBranch(ctx context.Context, p Project) (string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT branch FROM agent_sessions WHERE project_id=$1 AND worktree_path=$2 AND ended_at IS NULL AND expires_at>clock_timestamp() ORDER BY started_at DESC LIMIT 2`, p.ID, p.Root)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var branches []string
+	for rows.Next() {
+		var branch string
+		if err := rows.Scan(&branch); err != nil {
+			return "", err
+		}
+		branches = append(branches, branch)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if len(branches) == 0 {
+		return "", sql.ErrNoRows
+	}
+	if len(branches) > 1 {
+		return "", errors.New("multiple active host sessions require explicit MCP identity")
+	}
+	return branches[0], nil
 }
 
 func (s *Service) authorize(ctx context.Context, p Project, q Request) (any, error) {

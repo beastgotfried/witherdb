@@ -126,7 +126,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out io.Writer, call f
 			request["verified"] = true
 		}
 		if cmd.operation == "reject" {
-			request["source"] = "reviewer"
+			return errors.New("reject requires trusted reviewer authorization")
 		}
 		if cmd.operation == "check_action" {
 			response := check(ctx, request, call)
