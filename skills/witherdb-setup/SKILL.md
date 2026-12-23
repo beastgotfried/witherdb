@@ -213,6 +213,7 @@ The initial config stores non-secret local settings.
 
 Set `WITHERDB_DATABASE_URL` through a secret manager or private process environment.
 Never commit this value.
+Use `.env.example` only as a dummy local template.
 Run `witherdb migrate` before `witherdb project add .`.
 
 ## Step 6: Start witherd

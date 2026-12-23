@@ -84,6 +84,9 @@ The daemon uses loopback HTTP. It does not install a login service or edit agent
 Use an absolute, private `WITHERDB_RUNTIME_DIR` to isolate a test instance. Set the same value for each command.
 Keep the runtime files out of the repository.
 
+For local development, copy `.env.example` to a private `.env` file and replace the dummy database URL.
+Never commit real credentials.
+
 See the [daemon API](integrations/README.md) for session leases, authentication, overload behavior, and host limitations.
 The daemon persists lifecycle and tool events when PostgreSQL is configured.
 It returns a degraded allow when PostgreSQL is unavailable.
