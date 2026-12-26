@@ -22,6 +22,7 @@ func TestGeneratedPluginsExerciseNativeContract(t *testing.T) {
 printf '%s %s %s\n' "$1" "$2" "$3" >> "$TEST_PHASES"
 cat >> "$TEST_PAYLOADS"
 printf '\n' >> "$TEST_PAYLOADS"
+if [ "$2" = pi ] && [ "$3" = start ]; then printf '{"lease_id":"contract-lease"}\n'; exit 0; fi
 if [ "$3" != pre ]; then printf '{}\n'; exit 0; fi
 case "$TEST_MODE" in
  block) printf '{"block":true,"reason":"matched receipt"}\n';;

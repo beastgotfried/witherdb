@@ -2,20 +2,112 @@ import { spawn } from "node:child_process";
 const executable = __EXECUTABLE__;
 const host = "pi";
 __INVOKE__
+
+// Read bounded text locally and emit only this fixed vocabulary. Text never
+// establishes execution status; Pi's typed fields do that in the decoder.
+function failureIndicators(event) {
+  if (event.isError !== true && ![event.structuredContent, event.details].some((v) =>
+    [v?.exit_code, v?.exitCode].some((n) => Number.isInteger(n) && n > 0 && n <= 255))) return [];
+  const parts = event.content;
+  if (!Array.isArray(parts) || parts.length > 32) return ["incomplete"];
+  let text = "";
+  for (const part of parts) {
+    if (part.type !== "text") continue;
+    if (typeof part.text !== "string" || part.text.length + text.length > 16384) return ["incomplete"];
+    text += part.text + "\n";
+  }
+  text = text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
+  if (/timeout|timed out|command aborted|terminated|signal|flaky|rerun|retry|network|connection|dns|ENOTFOUND|ECONN|EAI_AGAIN|certificate|permission denied|no space left|not found|no such file|cannot find module|no module named|ModuleNotFoundError|ImportError|EACCES|ENOSPC|ENOMEM|out of memory|resource temporarily unavailable|too many open files|service unavailable|rate limit|collection error|error collecting|no tests ran|internalerror|interrupted/i.test(text)) return ["uncertain"];
+  const indicators = [];
+  if (/^E\s+(?:assert\s+\S|AssertionError\b)/m.test(text)) indicators.push("pytest_assertion");
+  if (/^=+\s*[1-9]\d* failed(?:, \d+ (?:passed|skipped|xfailed|xpassed|warnings?|deselected))* in [\d.]+s(?: \([^\n)]*\))?\s*=+\s*$/m.test(text) || /^\s*[1-9]\d* failed(?:, \d+ (?:passed|skipped|xfailed|xpassed|warnings?|deselected))* in [\d.]+s\s*$/m.test(text)) indicators.push("pytest_failed");
+  if (/^\S[^\n]*:\d+:\d+: (?:syntax error:|undefined:|cannot use |too many arguments|not enough arguments|expected )/m.test(text)) indicators.push("go_compile");
+  if (/^FAIL\s+\S+\s+\[build failed\]\s*$/m.test(text)) indicators.push("go_build_failed");
+  if (/^.+\(\d+,\d+\): error TS\d{4}: /m.test(text)) indicators.push("ts_compile");
+  if (/^\s*\d+:\d+\s+error\s+.+\s+[\w@/-]+\s*$/m.test(text)) indicators.push("eslint_diagnostic");
+  if (/^\s*✖ \d+ problems? \([1-9]\d* errors?(?:, \d+ warnings?)?\)\s*$/m.test(text)) indicators.push("eslint_failed");
+  return indicators;
+}
+
 export default function (pi) {
-  const payload = (event, ctx) => ({
-    session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd,
+  let active;
+  const create = (ctx) => ({ id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd,
+    lease: undefined, leaseSequence: 0, sequence: 0, closing: false,
+    pending: new Set(), tools: new Map(), results: new Set() });
+  const state = (ctx) => {
+    const id = ctx.sessionManager.getSessionId();
+    if (!active) active = create(ctx);
+    return active.id === id && active.cwd === ctx.cwd ? active : undefined;
+  };
+  const payload = (event, st) => ({
+    session_id: st.id, cwd: st.cwd,
     toolName: event.toolName, toolCallId: event.toolCallId, input: event.input,
-    isError: event.isError, structuredContent: { exit_code: event.structuredContent?.exit_code }
+    isError: event.isError,
+    structuredContent: { exit_code: event.structuredContent?.exit_code, exitCode: event.structuredContent?.exitCode },
+    details: { exit_code: event.details?.exit_code, exitCode: event.details?.exitCode },
+    failure_indicators: failureIndicators(event)
   });
-  pi.on("session_start", async (event, ctx) => { await invoke("start", payload(event, ctx)); });
-  pi.on("session_shutdown", async (event, ctx) => { await invoke("end", payload(event, ctx)); });
+  const boundedSet = (map, key, value) => {
+    if (map.size >= 128 && !map.has(key)) map.delete(map.keys().next().value);
+    if (map instanceof Map) map.set(key, value); else map.add(key);
+  };
+  const request = async (st, phase, data) => {
+    if (st.closing || st.pending.size >= 128) return {};
+    const sequence = ++st.sequence;
+    const pending = invoke(phase, data);
+    st.pending.add(pending);
+    try {
+      const response = await pending;
+      if (typeof response.lease_id === "string" && response.lease_id.length > 0 && response.lease_id.length <= 256 &&
+          !/[\s\x00-\x1f\x7f]/.test(response.lease_id) && sequence >= st.leaseSequence) {
+        st.lease = response.lease_id;
+        st.leaseSequence = sequence;
+      }
+      return response;
+    } finally { st.pending.delete(pending); }
+  };
+  const message = (value) => typeof value === "string" ? value.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").slice(0, 2048).trim() : "";
+  const notify = (ctx, text) => { if (text && ctx.hasUI) ctx.ui.notify(text, "warning"); };
+  pi.on("session_start", async (event, ctx) => {
+    const st = active = create(ctx);
+    await request(st, "start", { session_id: st.id, cwd: st.cwd });
+  });
+  pi.on("session_shutdown", async (event, ctx) => {
+    const st = active;
+    if (!st || st.id !== ctx.sessionManager.getSessionId() || st.cwd !== ctx.cwd) return;
+    if (st.closing) return;
+    st.closing = true;
+    // Capture this generation before awaiting; a replacement owns a new state.
+    await Promise.all(st.pending);
+    if (st.lease) await invoke("end", { session_id: st.id, cwd: st.cwd, lease_id: st.lease });
+    st.tools.clear();
+    st.results.clear();
+  });
   pi.on("tool_call", async (event, ctx) => {
-    const response = await invoke("pre", payload(event, ctx));
-    if (response.warning && ctx.hasUI) ctx.ui.notify(response.warning, "warning");
-    if (response.block === true) return { block: true, reason: response.reason };
+    const st = state(ctx);
+    if (!st || st.closing) return;
+    const response = await request(st, "pre", payload(event, st));
+    if (response.block === true) return { block: true, reason: message(response.reason) || "Action blocked by witherDB" };
+    if (st.closing || active !== st) return;
+    const warning = message(response.warning);
+    notify(ctx, warning);
+    if (!st.closing && typeof event.toolCallId === "string") boundedSet(st.tools, event.toolCallId, warning);
   });
   pi.on("tool_result", async (event, ctx) => {
-    await invoke(event.isError === true ? "failure" : "post", payload(event, ctx));
+    const st = state(ctx);
+    if (!st || st.closing || st.results.has(event.toolCallId)) return;
+    boundedSet(st.results, event.toolCallId);
+    const warning = st.tools.get(event.toolCallId) || "";
+    st.tools.delete(event.toolCallId);
+    const response = await request(st, event.isError === true ? "failure" : "post", payload(event, st));
+    if (st.closing || active !== st) return;
+    const feedback = [...new Set([warning, message(response.warning), message(response.feedback)].filter(Boolean))];
+    for (const text of feedback) if (text !== warning) notify(ctx, text);
+    const content = [...event.content];
+    for (const text of feedback) {
+      const line = `[witherDB] ${text}`;
+      if (!content.some((part) => part.type === "text" && part.text === line)) content.push({ type: "text", text: line });
+    }
+    if (content.length !== event.content.length) return { content, structuredContent: event.structuredContent };
   });
 }

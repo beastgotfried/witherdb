@@ -1,0 +1,250 @@
+package piscope
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"hash"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+var (
+	ErrUnknown = errors.New("cannot establish complete local worktree state")
+	ErrBudget  = errors.New("local worktree snapshot budget exceeded")
+	ErrChanged = errors.New("local worktree changed during snapshot")
+)
+
+type limits struct {
+	entries, depth int
+	file, total    int64
+	duration       time.Duration
+}
+
+var snapshotLimits = limits{entries: 4096, depth: 32, file: 16 << 20, total: 32 << 20, duration: 200 * time.Millisecond}
+
+// Snapshot hashes the entire local worktree, including hidden, ignored and
+// untracked files, permissions, extended attributes, names, empty directories,
+// configuration, data, and caches. dir must be an existing relative directory;
+// it never narrows traversal, since code can read sibling inputs.
+// Only root .git metadata (a file or directory) is excluded. Commands reading
+// that metadata or any input outside root need additional evidence from the
+// caller. Symlinks and special files anywhere else make the scope unknown.
+//
+// Discovery uses no Git commands, environment variables, ignore rules or ASTs.
+// On Darwin/Linux, every open is relative to an open directory descriptor with
+// NOFOLLOW; root and its ancestors must therefore be physical directories.
+// Other platforms return ErrUnknown. Two complete reads must agree,
+// including identity and change metadata used only for race detection. This
+// detects ordinary concurrent edits, but cannot provide an atomic filesystem
+// snapshot or prevent edits after return; callers still need pre/post evidence.
+//
+// Each pass is limited to 4096 entries, depth 32, 16 MiB per file and 32 MiB
+// total contents and metadata, with 64 KiB of extended attributes per entry.
+// Both passes share a 200 ms deadline, checked between reads.
+// A stalled OS read cannot be preempted by a Go context. Budgets never produce
+// partial evidence. The result is a 64-character lowercase hexadecimal digest;
+// neither errors nor the digest expose paths, contents or OS error details.
+func Snapshot(ctx context.Context, root, dir string) (string, error) {
+	return snapshot(ctx, root, dir, snapshotLimits)
+}
+
+func snapshot(ctx context.Context, root, dir string, budget limits) (string, error) {
+	if !filepath.IsAbs(root) || len(root) > 4096 || len(dir) > 4096 || strings.ContainsAny(root+dir, "\x00\r\n") || !filepath.IsLocal(dir) {
+		return "", ErrUnknown
+	}
+	for _, component := range strings.Split(filepath.ToSlash(root), "/") {
+		if component == ".." {
+			return "", ErrUnknown
+		}
+	}
+	for _, component := range strings.Split(filepath.ToSlash(dir), "/") {
+		if component == ".." || component == ".git" {
+			return "", ErrUnknown
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget.duration)
+	defer cancel()
+	root = filepath.Clean(root)
+	var previous string
+	var stamps []os.FileInfo
+	for pass := 0; pass < 2; pass++ {
+		f, err := openRoot(root)
+		if err != nil {
+			return "", ErrUnknown
+		}
+		s := scan{ctx: ctx, budget: budget, digest: sha256.New(), dir: filepath.ToSlash(filepath.Clean(dir)), buffer: make([]byte, 32<<10)}
+		writeString(s.digest, "pi-local-worktree-v1")
+		err = s.walk(f, ".", 0)
+		f.Close()
+		if err != nil {
+			return "", err
+		}
+		if !s.foundDir {
+			return "", ErrUnknown
+		}
+		actual := hex.EncodeToString(s.digest.Sum(nil))
+		if pass == 1 {
+			if previous != actual || len(stamps) != len(s.stamps) {
+				return "", ErrChanged
+			}
+			for i := range stamps {
+				if !sameInfo(stamps[i], s.stamps[i]) {
+					return "", ErrChanged
+				}
+			}
+		}
+		previous, stamps = actual, s.stamps
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return previous, nil
+}
+
+type scan struct {
+	ctx      context.Context
+	budget   limits
+	digest   hash.Hash
+	dir      string
+	foundDir bool
+	entries  int
+	bytes    int64
+	buffer   []byte
+	acl      []byte
+	stamps   []os.FileInfo
+}
+
+func (s *scan) walk(f *os.File, name string, depth int) error {
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	s.entries++
+	if s.entries > s.budget.entries || depth > s.budget.depth || len(name) > 4096 {
+		return ErrBudget
+	}
+	before, err := f.Stat()
+	if err != nil || !before.IsDir() && !before.Mode().IsRegular() {
+		return ErrUnknown
+	}
+	s.stamps = append(s.stamps, before)
+	writeString(s.digest, name)
+	writeUint(s.digest, uint64(before.Mode()))
+	writePermissions(s.digest, before)
+	if err := s.attributes(f); err != nil {
+		return err
+	}
+	if before.IsDir() {
+		if name == s.dir {
+			s.foundDir = true
+		}
+		if err := s.directory(f, name, depth); err != nil {
+			return err
+		}
+	} else {
+		if before.Size() < 0 || before.Size() > s.budget.file || before.Size() > s.budget.total-s.bytes {
+			return ErrBudget
+		}
+		writeUint(s.digest, uint64(before.Size()))
+		var size int64
+		for {
+			if err := s.ctx.Err(); err != nil {
+				return err
+			}
+			n, err := f.Read(s.buffer)
+			size += int64(n)
+			s.bytes += int64(n)
+			if size > before.Size() || s.bytes > s.budget.total {
+				return ErrChanged
+			}
+			s.digest.Write(s.buffer[:n])
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return ErrUnknown
+			}
+		}
+		if size != before.Size() {
+			return ErrChanged
+		}
+	}
+	after, err := f.Stat()
+	if err != nil || !sameInfo(before, after) {
+		return ErrChanged
+	}
+	return nil
+}
+
+func (s *scan) directory(f *os.File, parent string, depth int) error {
+	// Bound allocation even for huge directories: ReadDir(-1) is not safe here.
+	var entries []os.DirEntry
+	for {
+		if err := s.ctx.Err(); err != nil {
+			return err
+		}
+		batch, err := f.ReadDir(128)
+		entries = append(entries, batch...)
+		if len(entries)+s.entries > s.budget.entries {
+			return ErrBudget
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return ErrUnknown
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	for _, entry := range entries {
+		base := entry.Name()
+		if parent == "." && base == ".git" {
+			// Git internals are an explicit noninput; never open a gitdir link.
+			if entry.Type() != 0 && !entry.IsDir() {
+				return ErrUnknown
+			}
+			continue
+		}
+		if !filepath.IsLocal(base) || base == "." || strings.ContainsAny(base, "/\\") || entry.Type()&os.ModeSymlink != 0 || !entry.IsDir() && entry.Type() != 0 {
+			return ErrUnknown
+		}
+		child, err := openChild(f, base, entry.IsDir())
+		if err != nil {
+			return ErrUnknown
+		}
+		name := base
+		if parent != "." {
+			name = parent + "/" + base
+		}
+		err = s.walk(child, name, depth+1)
+		child.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeString(h hash.Hash, s string) {
+	writeUint(h, uint64(len(s)))
+	h.Write([]byte(s))
+}
+
+func writeUint(h hash.Hash, n uint64) {
+	var b [8]byte
+	binary.BigEndian.PutUint64(b[:], n)
+	h.Write(b[:])
+}
+
+func sameInfo(a, b os.FileInfo) bool {
+	return os.SameFile(a, b) && a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime()) && sameChange(a, b)
+}

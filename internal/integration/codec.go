@@ -21,6 +21,8 @@ type Event struct {
 	ExitCode                                                           *int
 	Evidence                                                           string
 	Failed                                                             bool
+	Succeeded                                                          bool
+	FailureClass                                                       string
 }
 
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
@@ -151,6 +153,12 @@ func Decode(name, phase string, input []byte) (Event, error) {
 	sort.Strings(e.Files)
 	// Only typed status fields in post-execution events establish an outcome.
 	if phase == "post" || phase == "failure" {
+		if name == "pi" {
+			if err := piOutcome(m, &e); err != nil {
+				return Event{}, err
+			}
+			return e, nil
+		}
 		for _, src := range []map[string]any{result, m} {
 			keys := []string{"exit_code", "exitCode"}
 			if name == "opencode" {
@@ -197,6 +205,98 @@ func Decode(name, phase string, input []byte) (Event, error) {
 		}
 	}
 	return e, nil
+}
+
+// Pi transports only fixed indicators extracted locally, never output snippets.
+// Classification requires a consistent typed failure as well as a recognized
+// command and objective diagnostics. Ambiguous failures cannot authorize a veto.
+func piOutcome(m map[string]any, e *Event) error {
+	var failed *bool
+	for _, src := range []map[string]any{m, object(m["structuredContent"]), object(m["details"])} {
+		for _, key := range []string{"exit_code", "exitCode"} {
+			if raw, exists := src[key]; exists {
+				n, ok := raw.(json.Number)
+				if !ok {
+					return fmt.Errorf("invalid Pi %s", key)
+				}
+				i, err := n.Int64()
+				if err != nil || i < 0 || i > 255 || e.ExitCode != nil && int64(*e.ExitCode) != i {
+					return fmt.Errorf("invalid or conflicting Pi exit status")
+				}
+				v := int(i)
+				e.ExitCode = &v
+			}
+		}
+		for _, key := range []string{"isError", "is_error", "failed"} {
+			if raw, exists := src[key]; exists {
+				b, ok := raw.(bool)
+				if !ok || failed != nil && *failed != b {
+					return fmt.Errorf("invalid or conflicting Pi failure status")
+				}
+				failed = &b
+			}
+		}
+	}
+	if e.ExitCode != nil && failed != nil && (*e.ExitCode != 0) != *failed {
+		return fmt.Errorf("conflicting Pi result status")
+	}
+	e.Failed = failed != nil && *failed || e.ExitCode != nil && *e.ExitCode != 0
+	if b, ok := m["isError"].(bool); ok && !b {
+		e.Succeeded = true
+	}
+	if e.ExitCode != nil {
+		e.Evidence = fmt.Sprintf("host reported exit code %d", *e.ExitCode)
+	} else if e.Failed {
+		e.Evidence = "host reported tool failure"
+	}
+	if !e.Failed || !shellTool(e.ToolName) {
+		return nil
+	}
+	indicators, ok := m["failure_indicators"].([]any)
+	if !ok || len(indicators) > 8 {
+		return nil
+	}
+	flags := map[string]bool{}
+	for _, raw := range indicators {
+		s, ok := raw.(string)
+		if !ok {
+			return nil
+		}
+		switch s {
+		case "pytest_assertion", "pytest_failed", "go_compile", "go_build_failed", "ts_compile", "eslint_diagnostic", "eslint_failed":
+			flags[s] = true
+		default: // Includes incomplete, environment, timeout, network and flaky output.
+			return nil
+		}
+	}
+	// Compound commands cannot reliably attribute diagnostics to one operation.
+	if strings.ContainsAny(e.Action, ";&|\n\r`$") {
+		return nil
+	}
+	words := strings.Fields(e.Action)
+	if len(words) == 0 {
+		return nil
+	}
+	command := words[0]
+	if i := strings.LastIndex(command, "/"); i >= 0 {
+		command = command[i+1:]
+	}
+	pytest := command == "pytest" || (command == "python" || command == "python3") && len(words) > 2 && words[1] == "-m" && words[2] == "pytest"
+	goCommand := command == "go" && len(words) > 1
+	normalFailure := e.ExitCode == nil || *e.ExitCode == 1
+	compileFailure := normalFailure || *e.ExitCode == 2
+	goDiagnostics := flags["go_compile"] && (len(flags) == 1 || len(flags) == 2 && flags["go_build_failed"])
+	switch {
+	case pytest && normalFailure && len(flags) == 2 && flags["pytest_assertion"] && flags["pytest_failed"]:
+		e.FailureClass = "assertion"
+	case goCommand && compileFailure && goDiagnostics && (words[1] == "build" || words[1] == "test" && flags["go_build_failed"]):
+		e.FailureClass = "compile"
+	case command == "tsc" && compileFailure && len(flags) == 1 && flags["ts_compile"]:
+		e.FailureClass = "compile"
+	case command == "eslint" && normalFailure && len(flags) == 2 && flags["eslint_diagnostic"] && flags["eslint_failed"]:
+		e.FailureClass = "lint"
+	}
+	return nil
 }
 
 // Respond emits only a native hook response. An allow never grants host permissions.
@@ -259,6 +359,9 @@ func Respond(name, phase string, decision hooks.Response, out io.Writer) error {
 			response["reason"] = reason
 		} else if warning && reason != "" {
 			response["warning"] = reason
+		}
+		if name == "pi" && (phase == "post" || phase == "failure") && !decision.Degraded && reason != "" {
+			response["feedback"] = reason
 		}
 	}
 	// Empty stdout is the documented no-op for Cursor command hooks. An explicit
