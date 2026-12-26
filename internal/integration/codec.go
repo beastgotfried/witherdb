@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -275,7 +276,7 @@ func piOutcome(m map[string]any, e *Event) error {
 			return nil
 		}
 		switch s {
-		case "pytest_assertion", "pytest_failed", "go_compile", "go_build_failed", "ts_compile", "eslint_diagnostic", "eslint_failed":
+		case "pytest_assertion", "pytest_failed", "go_compile", "go_build_failed", "go_build_json", "go_syntax", "python_syntax", "ts_compile", "eslint_diagnostic", "eslint_failed":
 			flags[s] = true
 		default: // Includes incomplete, environment, timeout, network and flaky output.
 			return nil
@@ -295,13 +296,31 @@ func piOutcome(m map[string]any, e *Event) error {
 	}
 	pytest := command == "pytest" || (command == "python" || command == "python3") && len(words) > 2 && words[1] == "-m" && words[2] == "pytest"
 	goCommand := command == "go" && len(words) > 1
+	pyCompile := false
+	if command == "python" || command == "python3" {
+		for i := 1; i+2 < len(words); i++ {
+			if words[i] == "-m" {
+				pyCompile = words[i+1] == "py_compile"
+				break
+			}
+			if words[i] != "-I" && words[i] != "-S" && words[i] != "-B" {
+				break
+			}
+		}
+	}
 	normalFailure := e.ExitCode == nil || *e.ExitCode == 1
 	compileFailure := normalFailure || *e.ExitCode == 2
 	goDiagnostics := flags["go_compile"] && (len(flags) == 1 || len(flags) == 2 && flags["go_build_failed"])
 	switch {
 	case pytest && normalFailure && len(flags) == 2 && flags["pytest_assertion"] && flags["pytest_failed"]:
 		e.FailureClass = "assertion"
-	case goCommand && compileFailure && goDiagnostics && (words[1] == "build" || words[1] == "test" && flags["go_build_failed"]):
+	case command == "gofmt" && len(words) == 3 && words[1] == "-l" && len(flags) == 1 && flags["go_syntax"] && e.ExitCode != nil && *e.ExitCode == 2:
+		e.FailureClass = "compile"
+	case pyCompile && normalFailure && len(flags) == 1 && flags["python_syntax"]:
+		e.FailureClass = "compile"
+	case goCommand && normalFailure && words[1] == "test" && slices.Contains(words, "-json") && len(flags) == 3 && flags["go_build_json"] && flags["go_compile"] && flags["go_build_failed"]:
+		e.FailureClass = "compile"
+	case goCommand && compileFailure && goDiagnostics && !slices.Contains(words, "-json") && (words[1] == "build" || words[1] == "test" && flags["go_build_failed"]):
 		e.FailureClass = "compile"
 	case command == "tsc" && compileFailure && len(flags) == 1 && flags["ts_compile"]:
 		e.FailureClass = "compile"

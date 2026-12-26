@@ -9,6 +9,7 @@ import (
 	"hash"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -25,6 +26,8 @@ type limits struct {
 	entries, depth int
 	file, total    int64
 	duration       time.Duration
+	bytecodeDir    string
+	bytecodeStem   string
 }
 
 var snapshotLimits = limits{entries: 4096, depth: 32, file: 16 << 20, total: 32 << 20, duration: 200 * time.Millisecond}
@@ -60,6 +63,12 @@ func snapshot(ctx context.Context, root, dir string, budget limits) (string, err
 }
 
 func capture(ctx context.Context, root, dir string, budget limits, sources map[string]string) (string, error) {
+	return captureSelected(ctx, root, dir, budget, sources, nil, nil, nil)
+}
+
+// selectFile and include are package-owned policies, never ignore rules supplied
+// by a project. Compiler snapshots use the same confined reads as Snapshot.
+func captureSelected(ctx context.Context, root, dir string, budget limits, sources map[string]string, selectFile func(string) bool, include func(string, bool) bool, linkPolicy func(string) bool) (string, error) {
 	if !filepath.IsAbs(root) || len(root) > 4096 || len(dir) > 4096 || strings.ContainsAny(root+dir, "\x00\r\n") || !filepath.IsLocal(dir) {
 		return "", ErrUnknown
 	}
@@ -86,7 +95,7 @@ func capture(ctx context.Context, root, dir string, budget limits, sources map[s
 		if err != nil {
 			return "", ErrUnknown
 		}
-		s := scan{ctx: ctx, budget: budget, digest: sha256.New(), dir: filepath.ToSlash(filepath.Clean(dir)), buffer: make([]byte, 32<<10)}
+		s := scan{ctx: ctx, budget: budget, digest: sha256.New(), dir: filepath.ToSlash(filepath.Clean(dir)), buffer: make([]byte, 32<<10), selectFile: selectFile, include: include, linkPolicy: linkPolicy, root: f}
 		if pass == 0 {
 			s.sources = sources
 		}
@@ -131,6 +140,10 @@ type scan struct {
 	stamps      []os.FileInfo
 	sources     map[string]string
 	sourceBytes int
+	selectFile  func(string) bool
+	include     func(string, bool) bool
+	linkPolicy  func(string) bool
+	root        *os.File
 }
 
 func (s *scan) walk(f *os.File, name string, depth int) error {
@@ -146,6 +159,21 @@ func (s *scan) walk(f *os.File, name string, depth int) error {
 		return ErrUnknown
 	}
 	s.stamps = append(s.stamps, before)
+	// Isolated py_compile writes its own output even with -B. Traverse the
+	// output directory to detect unexpected inputs, without hashing its creation.
+	if before.IsDir() && name == s.budget.bytecodeDir {
+		if name == s.dir {
+			s.foundDir = true
+		}
+		if err := s.directory(f, name, depth); err != nil {
+			return err
+		}
+		after, err := f.Stat()
+		if err != nil || !sameInfo(before, after) {
+			return ErrChanged
+		}
+		return nil
+	}
 	writeString(s.digest, name)
 	writeUint(s.digest, uint64(before.Mode()))
 	writePermissions(s.digest, before)
@@ -166,11 +194,19 @@ func (s *scan) walk(f *os.File, name string, depth int) error {
 		writeUint(s.digest, uint64(before.Size()))
 		var source *strings.Builder
 		if s.sources != nil {
-			if pytestConfig(filepath.Base(name)) {
+			if s.selectFile == nil && pytestConfig(filepath.Base(name)) {
 				return ErrUnknown
 			}
-			if strings.HasSuffix(strings.ToLower(name), ".py") {
-				if len(s.sources) >= 64 || before.Size() > 65536 {
+			selected := strings.HasSuffix(strings.ToLower(name), ".py")
+			if s.selectFile != nil {
+				selected = s.selectFile(name)
+			}
+			if selected {
+				maxFiles, maxBytes := 64, int64(65536)
+				if s.selectFile != nil {
+					maxFiles, maxBytes = s.budget.entries, s.budget.file
+				}
+				if len(s.sources) >= maxFiles || before.Size() > maxBytes {
 					return ErrBudget
 				}
 				source = new(strings.Builder)
@@ -190,7 +226,7 @@ func (s *scan) walk(f *os.File, name string, depth int) error {
 			s.digest.Write(s.buffer[:n])
 			if source != nil {
 				s.sourceBytes += n
-				if s.sourceBytes > 256<<10 {
+				if s.selectFile == nil && s.sourceBytes > 256<<10 {
 					return ErrBudget
 				}
 				source.Write(s.buffer[:n])
@@ -245,16 +281,52 @@ func (s *scan) directory(f *os.File, parent string, depth int) error {
 			}
 			continue
 		}
+		name := base
+		if parent != "." {
+			name = parent + "/" + base
+		}
+		if parent == s.budget.bytecodeDir && entry.Type() == 0 && strings.HasPrefix(base, s.budget.bytecodeStem+".cpython-") && strings.HasSuffix(base, ".pyc") {
+			continue
+		}
+		if s.include != nil && !s.include(name, entry.IsDir()) {
+			continue
+		}
+		if entry.Type()&os.ModeSymlink != 0 && s.linkPolicy != nil && s.linkPolicy(name) {
+			target, stamp, err := readCompilerLink(f, base)
+			if err != nil {
+				return err
+			}
+			if path.IsAbs(target) || strings.ContainsAny(target, "\\\x00\r\n") {
+				return ErrUnknown
+			}
+			target = path.Join(path.Dir(name), target)
+			if !filepath.IsLocal(target) || strings.Contains("/"+target+"/", "/.git/") {
+				return ErrUnknown
+			}
+			child, err := openRelativeFile(s.root, target)
+			if err != nil {
+				return ErrUnknown
+			}
+			writeString(s.digest, "pi-local-executable-link-v1")
+			writeString(s.digest, stamp)
+			writeString(s.digest, target)
+			err = s.walk(child, name, depth+1)
+			child.Close()
+			if err != nil {
+				return err
+			}
+			_, after, err := readCompilerLink(f, base)
+			if err != nil || after != stamp {
+				return ErrChanged
+			}
+			continue
+		}
 		if !filepath.IsLocal(base) || base == "." || strings.ContainsAny(base, "/\\") || entry.Type()&os.ModeSymlink != 0 || !entry.IsDir() && entry.Type() != 0 {
 			return ErrUnknown
 		}
 		child, err := openChild(f, base, entry.IsDir())
 		if err != nil {
 			return ErrUnknown
-		}
-		name := base
-		if parent != "." {
-			name = parent + "/" + base
 		}
 		err = s.walk(child, name, depth+1)
 		child.Close()
@@ -263,6 +335,34 @@ func (s *scan) directory(f *os.File, parent string, depth int) error {
 		}
 	}
 	return nil
+}
+
+func openRelativeFile(root *os.File, name string) (*os.File, error) {
+	parts := strings.Split(name, "/")
+	parent := root
+	for _, part := range parts[:len(parts)-1] {
+		next, err := openChild(parent, part, true)
+		if parent != root {
+			parent.Close()
+		}
+		if err != nil {
+			return nil, ErrUnknown
+		}
+		parent = next
+	}
+	f, err := openChild(parent, parts[len(parts)-1], false)
+	if parent != root {
+		parent.Close()
+	}
+	if err != nil {
+		return nil, ErrUnknown
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		f.Close()
+		return nil, ErrUnknown
+	}
+	return f, nil
 }
 
 func writeString(h hash.Hash, s string) {

@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -89,9 +88,22 @@ var errFlightBusy = errors.New("Pi action coordination unavailable")
 func (f *piFlights) finish(key, owner string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if owner == "" {
+		return
+	}
+	// A command can change its environment digest or invalidate discovery.
+	// Only its paired attempt may release the original waiters.
 	if e := f.entries[key]; e != nil && e.owner == owner {
 		delete(f.entries, key)
 		close(e.done)
+		return
+	}
+	for k, e := range f.entries {
+		if e.owner == owner {
+			delete(f.entries, k)
+			close(e.done)
+			return
+		}
 	}
 }
 
@@ -234,7 +246,7 @@ func (s *Service) piCheck(ctx context.Context, p Project, q Request, fp, key str
 			return Unavailable(), err
 		}
 	}
-	fields := map[string]any{"action_fp": fp, "exact_fp": q.pi.exact, "attempt": q.EventID, "summary": q.pi.plan.Summary, "state_fp": q.pi.state, "decision": d.Decision, "receipt_id": d.ReceiptID, "override_reason": gate.Redact(q.Override, 512)}
+	fields := map[string]any{"action_fp": fp, "exact_fp": q.pi.exact, "attempt": q.EventID, "summary": q.pi.plan.Summary, "family": q.pi.plan.Family, "state_fp": q.pi.state, "decision": d.Decision, "receipt_id": d.ReceiptID, "override_reason": gate.Redact(q.Override, 512)}
 	if err = event(ctx, tx, p, q, randomID(), "pre_tool", "operational", fields); err != nil {
 		return Unavailable(), err
 	}
@@ -267,7 +279,21 @@ func (q Request) strongPiFailure() bool {
 	if q.ExitCode == nil || q.pi == nil || !q.pi.plan.Eligible {
 		return false
 	}
-	return q.pi.class == "assertion" && strings.HasPrefix(q.pi.plan.Summary, "pytest") && *q.ExitCode == 1
+	if !q.Failed || q.succeeded {
+		return false
+	}
+	switch q.pi.plan.Family {
+	case piscope.FamilyPytest:
+		return q.pi.class == "assertion" && *q.ExitCode == 1
+	case piscope.FamilyGoSyntax:
+		return q.pi.class == "compile" && *q.ExitCode == 2
+	case piscope.FamilyGo, piscope.FamilyPythonSyntax:
+		return q.pi.class == "compile" && *q.ExitCode == 1
+	case piscope.FamilyTypeScript:
+		return q.pi.class == "compile" && (*q.ExitCode == 1 || *q.ExitCode == 2)
+	default:
+		return false
+	}
 }
 
 func (s *Service) publishPi(ctx context.Context, tx *sql.Tx, p Project, q Request, fp string, paired bool, record *Recorded) error {

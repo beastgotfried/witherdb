@@ -39,3 +39,20 @@ func openChild(parent *os.File, name string, directory bool) (*os.File, error) {
 	}
 	return os.NewFile(uintptr(fd), "."), nil
 }
+
+func readCompilerLink(parent *os.File, name string) (string, string, error) {
+	before, err := compilerLinkStamp(parent, name)
+	if err != nil {
+		return "", "", ErrUnknown
+	}
+	var data [4097]byte
+	n, err := unix.Readlinkat(int(parent.Fd()), name, data[:])
+	if err != nil || n <= 0 || n >= len(data) {
+		return "", "", ErrUnknown
+	}
+	after, err := compilerLinkStamp(parent, name)
+	if err != nil || after != before {
+		return "", "", ErrChanged
+	}
+	return string(data[:n]), before, nil
+}

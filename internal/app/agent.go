@@ -30,6 +30,21 @@ func (a AgentEvent) Validate() error {
 			return errors.New("missing or invalid host identity")
 		}
 	}
+	if a.Host == "pi" {
+		e := a.Event
+		failed := e.Failed || a.Phase == "failure"
+		if e.Succeeded && failed {
+			return errors.New("contradictory Pi status")
+		}
+		if code := e.ExitCode; code != nil && (*code < 0 || *code > 255 || (*code == 0 && failed) || (*code != 0 && e.Succeeded)) {
+			return errors.New("contradictory Pi status")
+		}
+		switch e.FailureClass {
+		case "", "assertion", "compile", "lint":
+		default:
+			return errors.New("invalid Pi failure class")
+		}
+	}
 	if a.Environment != "" && !validDigest(a.Environment) {
 		return errors.New("invalid execution environment")
 	}

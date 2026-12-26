@@ -215,6 +215,17 @@ Set `WITHERDB_DATABASE_URL` through a secret manager or private process environm
 Never commit this value.
 Use `.env.example` only as a dummy local template.
 Run `witherdb migrate` before `witherdb project add .`.
+Check for schema 18 or later before you test Pi compiler failures.
+
+For code search, use the same trusted parser paths for the CLI, daemon and MCP.
+Set these paths before the daemon starts. Do not select tools from the project under analysis.
+
+- Go uses the built-in parser.
+- Python uses `/usr/bin/python3` unless you set `WITHERDB_CODEINDEX_PYTHON` to an absolute path.
+- TypeScript and TSX require absolute paths to Node and `typescript.js`. Set `WITHERDB_CODEINDEX_NODE` and `WITHERDB_CODEINDEX_TYPESCRIPT`.
+
+Run `witherdb index sync` in the registered worktree. Check `witherdb index history --limit 5` after a source edit and another sync.
+No Git commit is necessary. A search result cannot authorize a hard block.
 
 ## Step 6: Start witherd
 
@@ -343,11 +354,19 @@ Validate the exact event names before enabling blocking.
 
 ### Pi
 
-Install the witherDB Pi extension.
+Install the current extension in a private Pi agent directory. Use the same runtime directory as the daemon.
+For Pi 1.10.0, use the following command with the actual test directory:
 
-Connect the extension to the local witherd endpoint.
+```sh
+witherdb integration install pi --dir /absolute/sandbox/pi --host-version 1.10.0
+```
 
-Validate the host's actual pre-tool callback before enabling the gate.
+Start a new Pi session with that agent directory. Use native Bash without a wrapper.
+For a Go syntax check, create a temporary `broken.go` with an incomplete function declaration.
+Run `gofmt -l broken.go` twice. Confirm exit 2 on the first attempt.
+Check the receipt ID and the absence of a second Bash process.
+Repair the declaration without a commit. Confirm that the same command runs and returns zero.
+If the scope is incomplete, expect normal execution instead of a hard block.
 
 ### Windsurf
 

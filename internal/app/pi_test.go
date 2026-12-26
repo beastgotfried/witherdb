@@ -12,6 +12,7 @@ import (
 
 	"github.com/beastgotfried/witherdb/internal/hooks"
 	"github.com/beastgotfried/witherdb/internal/integration"
+	"github.com/beastgotfried/witherdb/internal/piscope"
 )
 
 const piA = "pytest -q -p no:cacheprovider test_total.py"
@@ -118,6 +119,51 @@ func TestPiNativeRetry(t *testing.T) {
 	call(one, a, "post", "7", hooks.Allow)
 	if rows, err := s.Call(ctx, one, "receipts", Request{}); err != nil || fmt.Sprint(rows) != "[]" {
 		t.Fatal("receipt unresolved", rows, err)
+	}
+}
+
+func TestCompilerOutcomeCannotCertifyUnsupportedFailures(t *testing.T) {
+	for _, tc := range []struct {
+		command, class string
+		code           int
+		strong         bool
+	}{
+		{"go build ./...", "compile", 1, true}, {"go build ./...", "assertion", 1, false},
+		{"go test -json ./...", "assertion", 1, false}, {"go test -json ./...", "compile", 124, false},
+		{"tsc --noEmit", "compile", 2, true}, {"tsc --noEmit", "lint", 2, false},
+		{"python3 -m py_compile main.py", "compile", 1, true}, {"pytest", "compile", 1, false},
+		{"gofmt -w a.go", "compile", 2, false}, {"yarn test", "compile", 1, false},
+	} {
+		q := Request{ExitCode: &tc.code, Failed: true, pi: &piEvidence{plan: piscope.Analyze(tc.command), class: tc.class}}
+		if q.strongPiFailure() != tc.strong {
+			t.Errorf("%+v", tc)
+		}
+		q.succeeded = true
+		if q.strongPiFailure() {
+			t.Fatal("contradictory status authorized", tc)
+		}
+	}
+}
+
+func TestPiReleaseAfterCompilerStateChanges(t *testing.T) {
+	ctx, s, p := fixture(t)
+	run, a := piRun(t, ctx, s, p, "mutating")
+	a.Event.Action = "python3 -I -S -m py_compile app.py"
+	if err := os.WriteFile(filepath.Join(p.Root, "app.py"), []byte("bad("), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := piCall(ctx, s, run, a, "pre", "build"); err != nil {
+		t.Fatal(err)
+	}
+	post := a
+	post.Environment = strings.Repeat("c", 64)
+	if _, err := piCall(ctx, s, run, post, "post", "build"); err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	if d, err := piCall(short, s, run, a, "pre", "retry"); err != nil || d.Degraded || d.Decision != hooks.Allow {
+		t.Fatal("stale wait after changed inputs", d, err)
 	}
 }
 

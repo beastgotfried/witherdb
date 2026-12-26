@@ -217,7 +217,8 @@ must be removed manually after confirming that no installer is running. Atomic
 renames protect individual writes; this is not a power-loss durability guarantee
 for an entire directory.
 
-## Native Pi 1.10.0 retry checks (schema 16)
+<a id="native-pi-1100-retry-checks-schema-16"></a>
+## Native Pi 1.10.0 retry checks (schema 18)
 
 Run `witherdb migrate` before the daemon starts. Install the updated extension in the Pi agent directory.
 Pi sends the original Bash arguments. It requires no command wrapper or extra `files` field.
@@ -225,22 +226,37 @@ The extension appends feedback to the tool result, including in headless mode. I
 Pi sends a session generation and returns the last lease ID at shutdown. SDK clients must await `AgentSessionRuntime.dispose()`.
 Raw `AgentSession.dispose()` alone does not emit the shutdown event.
 
-- Only simple local pytest assertions qualify for a veto. Only independent pytest options can change order.
-- A typed exit code and diagnostic indicators must agree. Pi sends fixed indicator names, not raw test output.
-- A pytest assertion needs matching pre and result evidence. A paired zero exit clears the verdict. Other failures can produce warnings.
-- The daemon checks the project and physical worktree. It also checks the directory, command, executable and hook environment.
-- Two local snapshots must agree at each hook. They include ignored files and caches, but exclude root Git metadata.
-- Each pass checks at most 4,096 entries and 32 MiB. Both passes share 200 ms. Symlinks or incomplete snapshots prevent a veto.
-- A shared verdict lasts at most five minutes. Its event ID controls cache reuse. A private note does not invalidate it.
-- A concurrent caller can wait up to 1.6 seconds for an outcome. A timeout permits execution. An active command alone cannot justify denial.
-- Only a matching verdict can prevent a repeat. Search results and private warnings cannot. An authorized override permits one retry.
+| Native command family | Evidence required for a repeat veto |
+| --- | --- |
+| Local pytest or `python -m pytest` | Exit 1, an assertion and a failure summary. Only independent pytest options can change order. |
+| `python3 -I -S -B -m py_compile file.py` | Exit 1 and a syntax diagnostic for a named input. Ordinary Python requires a clean supported virtual environment. |
+| `go build ./...` | Exit 1 and a recognized source compiler diagnostic, not a linker or runtime failure. |
+| `go test ./...` | Exit 1, a compiler diagnostic and a build failure. Plain text cannot prove the phase if the tree has test files. |
+| `go test -json ./...` | Exit 1 and matching structured build output, build failure and failed package. Mixed test execution or incomplete frames prevent a veto. |
+| `gofmt -l file.go` | Exit 2 and a syntax diagnostic for that file. A style difference is not a failure. No write mode qualifies. |
+| `tsc --noEmit` | Exit 1 or 2 and a source diagnostic. Local JSONC projects, TSX, explicit files and npm's local tsc launcher have bounded support. |
 
-These checks require a bounded Python virtual environment on Linux or macOS. The hook includes its interpreter and library tree in the digest.
-The daemon uses isolated `/usr/bin/python3` to parse the captured Python source. It does not import the project.
-Dynamic paths, parent reads, unknown Python code and external pytest configuration prevent a veto. Missing parser support also prevents a veto.
-This is not a sandbox. The checks assume a standard shell, interpreter, standard library and test runner.
-A change after the last snapshot can escape detection. A different environment or a cache write can prevent reuse.
-Use the receipt ID and `witherdb override` on the active branch for an intentional retry.
+A pre-hook and a result must agree on the exact action, worktree and state. A paired zero exit clears the shared verdict.
+The extension sends fixed diagnostic indicators. Raw output and transcripts do not enter the receipt.
+The gate uses local bytes, not a Git commit or a cached AST. It checks tracked, staged, untracked and ignored inputs.
+A change to the worktree, command, directory, executable, dependencies or environment can permit a new attempt.
+Root Git metadata is outside this scope. The gate assumes a standard shell and trusted toolchains.
+A change after the last sample can escape detection. A timeout, missing evidence or overload never authorizes denial.
+
+- **Compiler checks:** Two worktree passes share one second. Each pass allows 32,768 entries, 32 MiB per file and 128 MiB total. Tool discovery and the initial scan share 1.4 seconds. The daemon checks the local tree again. Unsupported links and special files prevent a veto.
+- **Go:** The hook checks the installed toolchain and supported local, vendored or cached modules. Missing modules, unsupported replacements, Go workspaces and uncertain external C dependencies prevent a veto.
+- **Python:** For one isolated `py_compile` target with `-I -S`, generated target bytecode is output, not input. The scanner still inspects other directory entries. Pytest uses separate limits of 4,096 entries, 32 MiB per pass and 200 ms. The daemon checks a restricted assertion syntax with isolated `/usr/bin/python3`. Dynamic inputs or external configuration prevent a pytest veto.
+- **TypeScript:** The snapshot includes configuration and package metadata. Local executable and documentation links must resolve to regular files inside the tree. External declaration paths, unsupported source directives, plugins and JavaScript checks prevent a veto.
+- **Coordination:** A shared verdict lasts at most five minutes. A concurrent caller can wait up to 1.6 seconds for an outcome. An active command alone cannot justify denial. Use `witherdb override` on the active branch for one intentional retry.
+
+For the optional native test, set `WITHERDB_TEST_DATABASE_URL` to a disposable PostgreSQL database.
+Configure the [trusted parser paths](../docs/SEARCH.md#parser-setup). The test requires Go, Bash, Node, Python 3 and TypeScript.
+The Go JSON fixture runs on Go 1.25 or later. Older Go releases can lack the required build events.
+Set `WITHERDB_PI_SDK` to the installed Pi 1.10.0 package. Use an npm TypeScript installation with its standard `.bin/tsc`.
+Set `PISCOPE_TEST_TYPESCRIPT` to its package directory and `PISCOPE_TEST_NODE` to the Node executable.
+Run `go test -count=1 -v -run TestNativePiCompilerRetries ./cmd/witherdb`.
+The test uses offline model responses. It checks real Bash process starts, including an unchanged retry from a second session.
+The [three benchmark tree checks](../docs/PI-LANGUAGES.md) are separate from official task evaluation.
 
 ## Native host checks at e9f37d1
 

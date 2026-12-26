@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -17,27 +18,28 @@ import (
 	"github.com/beastgotfried/witherdb/internal/postgres"
 )
 
-func TestCompiledHooksAndExec(t *testing.T) {
+func compiledFixture(t *testing.T) (context.Context, *sql.DB, string, string, string, []string) {
+	t.Helper()
 	raw := os.Getenv("WITHERDB_TEST_DATABASE_URL")
 	if raw == "" {
 		t.Skip("set WITHERDB_TEST_DATABASE_URL for isolated runtime tests")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	t.Cleanup(cancel)
 	admin, err := postgres.Open(ctx, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
+	t.Cleanup(func() { admin.Close() })
 	schema := fmt.Sprintf("runtime_test_%d", time.Now().UnixNano())
 	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := admin.Exec("DROP SCHEMA " + schema + " CASCADE"); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	u, err := url.Parse(raw)
 	if err != nil {
 		t.Fatal("invalid test URL")
@@ -54,6 +56,20 @@ func TestCompiledHooksAndExec(t *testing.T) {
 		t.Fatalf("build: %s %v", b, err)
 	}
 	env := append(os.Environ(), "WITHERDB_DATABASE_URL="+u.String(), "WITHERDB_RUNTIME_DIR="+filepath.Join(dir, "runtime"), "WITHERDB_RETENTION_DAYS=", "WITHERDB_BRANCH=main", "WITHERDB_SESSION_ID=", "WITHERDB_HOST=", "WITHERDB_RUN_ID=")
+	t.Cleanup(func() {
+		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		stop := exec.CommandContext(c, binary, "daemon", "stop")
+		stop.Env = env
+		if err := stop.Run(); err != nil {
+			t.Error(err)
+		}
+	})
+	return ctx, admin, schema, project, binary, env
+}
+
+func TestCompiledHooksAndExec(t *testing.T) {
+	ctx, admin, schema, project, binary, env := compiledFixture(t)
 	invoke := func(status int, stdin string, argv ...string) string {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, binary, argv...)
@@ -69,15 +85,6 @@ func TestCompiledHooksAndExec(t *testing.T) {
 		}
 		return stdout.String()
 	}
-	defer func() {
-		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		stop := exec.CommandContext(c, binary, "daemon", "stop")
-		stop.Env = env
-		if err := stop.Run(); err != nil {
-			t.Error(err)
-		}
-	}()
 	invoke(0, "", "migrate")
 	invoke(0, "", "project", "add")
 	file := filepath.Join(project, "input.go")

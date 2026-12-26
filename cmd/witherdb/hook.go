@@ -37,8 +37,12 @@ func hook(args []string, in io.Reader, out io.Writer) error {
 			}
 			event := app.AgentEvent{Host: host, Phase: phase, Parent: os.Getenv("WITHERDB_BRANCH"), LeaseID: leaseID, Event: e}
 			if event.Validate() == nil {
-				if host == "pi" && e.ToolName == "bash" {
-					event.Environment = piscope.Environment(e.Action)
+				if host == "pi" && e.ToolName == "bash" && piscope.Analyze(e.Action).Eligible {
+					ctx, cancel := context.WithTimeout(context.Background(), piscope.CompilerBudget)
+					if p, err := app.Locate(ctx, e.CWD, event.Parent); err == nil {
+						event.Environment = piscope.EnvironmentAt(ctx, p.Root, p.Dir, e.Action)
+					}
+					cancel()
 				}
 				decision = sendHook(event)
 				if decision.Degraded && host == "pi" && (phase == "post" || phase == "failure") {
@@ -92,6 +96,10 @@ func saveLease(dir string, event app.AgentEvent, response hooks.Response) {
 
 func sendHook(event app.AgentEvent) hooks.Response {
 	wait := 3 * time.Second
+	// Leave room inside Pi's 5s process timeout for discovery and a durable enqueue.
+	if event.Host == "pi" && (event.Phase == "post" || event.Phase == "failure") {
+		wait = 2400 * time.Millisecond
+	}
 	if event.Phase == "pre" {
 		wait = 300 * time.Millisecond
 		if event.Host == "pi" && event.Event.ToolName == "bash" {

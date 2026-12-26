@@ -27,11 +27,20 @@ func pytestConfig(name string) bool {
 	return false
 }
 
-// Inspect only bytes from the same descriptor-confined reads as the digest.
+// ExecutionSnapshot inspects only bytes from the descriptor-confined digest.
 // A local command line alone says nothing about a test's input boundary.
+// Compiler families describe source state, not the outcome of running tests:
+// callers must also bind EnvironmentAt and verify compiler-phase diagnostics.
+// Plain Go test is unknown if any local _test.go exists; Go test -json requires
+// the caller to verify structured compiler provenance without runtime events.
+// Pytest retains its separate closed-assertion and external-input restrictions.
 func ExecutionSnapshot(ctx context.Context, root, dir string, plan Plan) (string, error) {
-	if !plan.Eligible || !strings.HasPrefix(plan.Summary, "pytest") {
+	if !plan.Eligible {
 		return "", ErrUnknown
+	}
+	if plan.Family != FamilyPytest {
+		digest, _, err := compilerSnapshot(ctx, root, dir, plan)
+		return digest, err
 	}
 	for parent := filepath.Dir(root); ; parent = filepath.Dir(parent) {
 		for _, name := range append([]string{"conftest.py"}, configs...) {

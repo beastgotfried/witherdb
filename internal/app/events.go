@@ -175,6 +175,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		summary = q.pi.plan.Summary
 		payload["summary"] = summary
 		payload["exact_fp"] = q.pi.exact
+		payload["family"] = q.pi.plan.Family
 		payload["failure_class"] = q.pi.class
 		payload["state_fp"] = q.pi.state
 		payload["paired"] = paired

@@ -1,6 +1,8 @@
 # witherDB agent integrations
 
-The current binary exposes the daemon API. The repository does not yet ship automatic host installers.
+Use the [native host installers](HOSTS.md#cli-contract) to connect a host to the daemon.
+The Pi extension uses `POST /v1/agent` for native checks, not the standalone test hooks below.
+See [Pi retry checks](HOSTS.md#native-pi-1100-retry-checks-schema-18) for the supported compiler commands and pytest limits.
 An adapter runs next to the agent in the same OS account and runtime directory.
 
 1. At session start, call `witherdb daemon start` once. Concurrent clients can reuse the same daemon.

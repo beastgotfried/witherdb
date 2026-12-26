@@ -329,6 +329,61 @@ await events.session_shutdown({}, ctx);
 	}
 }
 
+func TestPiCompilerDiagnostics(t *testing.T) {
+	calls := runPiPlugin(t, `
+await events.session_start({},ctx);
+const build = JSON.stringify({Action:"build-output",ImportPath:"local",Output:"./main.go:2:5: undefined: privateName\n"});
+const fail = JSON.stringify({Action:"build-fail",ImportPath:"local"});
+const frame = JSON.stringify({Action:"fail",Package:"local",FailedBuild:"local"});
+const go = "go test -json ./...";
+for (const [id, command, output, status] of [
+ ["python","python3 -I -S -B -m py_compile sample.py",'  File "sample.py", line 1\n    def privateName(:\nSyntaxError: invalid syntax',1],
+ ["python-mismatch","python3 -m py_compile sample.py",'  File "other.py", line 1\nSyntaxError: invalid syntax',1],
+ ["python-bare","python3 -m py_compile sample.py","SyntaxError: invalid syntax",1],
+ ["ts","tsc --noEmit","sample.tsx(3,2): error TS2322: Type 'privateName' is not assignable.",2],
+ ["ts-pretty","./node_modules/.bin/tsc --noEmit","sample.ts:3:2 - error TS2304: Cannot find name 'privateName'.",2],
+ ["ts-missing","tsc --noEmit","sample.ts(3,2): error TS2307: Cannot find module 'privateName'.",2],
+ ["go-json",go,[build,fail,frame,"","Command exited with code 1"].join("\n"),1],
+ ["go-mixed",go,[build,fail,frame,JSON.stringify({Action:"run",Test:"TestExample"})].join("\n"),1],
+ ["go-runtime",go,JSON.stringify({Action:"output",Package:"local",Output:build+"\n"+fail}),1],
+ ["go-incomplete",go,build,1],
+ ["go-timeout",go,build+"\n"+fail+"\n"+frame,124],
+ ["go-plain","go build ./...","# local\n./main.go:2:18: undefined: privateName",1],
+ ["go-linker","go build ./...","link: undefined: privateName",1],
+ ["gofmt","gofmt -l server.go","server.go:5:13: expected ')', found '{'",2],
+ ["gofmt-style","gofmt -l server.go","server.go",2],
+ ["gofmt-mismatch","gofmt -l server.go","other.go:5:13: expected ')', found '{'",2],
+ ["go-identifier","go build ./...","./main.go:2:18: undefined: connection",1],
+ ["ts-filename","tsc --noEmit","src/network.ts(1,7): error TS2322: Type 'number' is not assignable to type 'string'.",2],
+ ["python-filename","python -m py_compile retry.py",'  File "retry.py", line 9\nSyntaxError: invalid syntax',1],
+ ["go-transient","go build ./...","./main.go:2:3: undefined: name\ngo: connection refused",1],
+ ["go-transient2","go build ./...","./main.go:2:3: undefined: name\ncommand timed out",1],
+]) {
+  const e=result(id,output);e.input.command=command;e.structuredContent.exit_code=status;
+  await events.tool_result(e,ctx);
+}
+await events.session_shutdown({},ctx);
+`)
+	want := map[string]bool{"go-json": true, "go-plain": true, "python": true, "ts": true, "ts-pretty": true, "gofmt": true, "go-identifier": true, "python-filename": true, "ts-filename": true}
+	got := 0
+	for _, call := range calls {
+		if call["phase"] != "failure" {
+			continue
+		}
+		payload := mustJSON(t, call["payload"])
+		e, err := Decode("pi", "failure", payload)
+		if err != nil || !e.Failed || bytes.Contains(payload, []byte("privateName")) || (e.FailureClass == "compile") != want[e.ToolID] {
+			t.Errorf("classification %s: %q, %v", e.ToolID, e.FailureClass, err)
+		}
+		if want[e.ToolID] {
+			got++
+		}
+	}
+	if got != len(want) {
+		t.Fatalf("missing diagnostics: %d", got)
+	}
+}
+
 // Opt in with an existing Pi 1.10.0 package and pytest executable. This runs the
 // real SDK and Bash tool against a synthetic offline stream, with isolated
 // settings, credentials and resources. No provider, daemon or benchmark runs.

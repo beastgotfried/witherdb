@@ -16,10 +16,23 @@ import (
 // Plan separates classification (useful for recording a failure) from the much
 // narrower subset for which automatic local-state evidence is supported.
 // Canonical is an opaque identity, not diagnostic text. Summary is safe to index.
+// Family and GoTest/JSON identify the compiler-diagnostic protocol to validate;
+// Eligible alone never proves that arbitrary test output is deterministic.
 type Plan struct {
 	Tool, Canonical, Summary string
+	Family                   string
 	Eligible                 bool
+	GoTest, JSON             bool
+	argv                     []string
 }
+
+const (
+	FamilyPytest       = "pytest"
+	FamilyGo           = "go"
+	FamilyGoSyntax     = "go-syntax"
+	FamilyTypeScript   = "typescript"
+	FamilyPythonSyntax = "python-syntax"
+)
 
 // Analyze never executes a shell, consults the environment, or expands words.
 // Unsupported syntax retains a digest of the exact input as its identity. Only
@@ -45,6 +58,10 @@ func Analyze(action string) Plan {
 	switch name {
 	case "pytest":
 		p.Tool, p.Summary = "test", "pytest local tests"
+	case "python", "python3":
+		if pythonSyntaxArgs(args) {
+			p.Tool, p.Summary = "build", "python syntax check"
+		}
 	case "go":
 		if len(args) == 0 {
 			return p
@@ -105,13 +122,35 @@ func Analyze(action string) Plan {
 	var ok bool
 	switch name {
 	case "pytest":
+		p.Family = FamilyPytest
 		canonical, targets, ok = pytestArgs(args)
 		canonical = append(prefix, canonical...)
 		if ok {
 			p.Summary = pytestSummary(targets)
 		}
+	case "gofmt":
+		p.Tool, p.Summary, p.Family = "build", "gofmt syntax check", FamilyGoSyntax
+		ok = len(args) == 2 && args[0] == "-l" && localTarget(args[1], false) && strings.HasSuffix(args[1], ".go")
+		canonical = words
 	case "go":
+		p.Family = FamilyGo
 		ok = goTestArgs(args)
+		canonical = words
+		if ok && args[0] == "test" {
+			p.GoTest = true
+			for _, arg := range args[1:] {
+				if arg == "-json" {
+					p.JSON = true
+				}
+			}
+		}
+	case "python", "python3":
+		p.Family = FamilyPythonSyntax
+		ok = pythonSyntaxArgs(args)
+		canonical = words
+	case "tsc", "./node_modules/.bin/tsc", "node_modules/.bin/tsc":
+		p.Tool, p.Summary, p.Family = "build", "typescript type check", FamilyTypeScript
+		ok = typeScriptArgs(args)
 		canonical = words
 	}
 	if ok {
@@ -119,6 +158,7 @@ func Analyze(action string) Plan {
 		sum := sha256.Sum256(encoded)
 		p.Canonical = "pi-argv-v1:" + hex.EncodeToString(sum[:])
 		p.Eligible = true
+		p.argv = append([]string(nil), words...)
 	}
 	return p
 }
@@ -170,13 +210,16 @@ func pytestArgs(args []string) ([]string, []string, bool) {
 }
 
 func goTestArgs(args []string) bool {
-	if len(args) == 0 || args[0] != "test" {
+	if len(args) == 0 || args[0] != "test" && args[0] != "build" {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, a := range args[1:] {
 		switch a {
-		case "-race", "-v", "-short", "-failfast", "-count=1":
+		case "-race", "-v", "-short", "-failfast", "-count=1", "-json":
+			if args[0] != "test" && a != "-v" {
+				return false
+			}
 			if seen[a] {
 				return false
 			}
@@ -190,6 +233,71 @@ func goTestArgs(args []string) bool {
 		}
 	}
 	return true
+}
+
+func pythonSyntaxArgs(args []string) bool {
+	args = pythonModuleArgs(args)
+	if len(args) < 3 || args[0] != "-m" || args[1] != "py_compile" {
+		return false
+	}
+	for _, target := range args[2:] {
+		if !localTarget(target, false) || !strings.HasSuffix(target, ".py") {
+			return false
+		}
+	}
+	return true
+}
+
+func pythonModuleArgs(args []string) []string {
+	seen := map[string]bool{}
+	for len(args) > 0 && (args[0] == "-I" || args[0] == "-S" || args[0] == "-B") {
+		if seen[args[0]] {
+			return nil
+		}
+		seen[args[0]] = true
+		args = args[1:]
+	}
+	return args
+}
+
+func typeScriptArgs(args []string) bool {
+	noEmit, project, files := false, false, false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--noEmit":
+			if noEmit {
+				return false
+			}
+			noEmit = true
+		case "-p", "--project":
+			if project || i+1 == len(args) || !localTarget(args[i+1], false) {
+				return false
+			}
+			project = true
+			i++
+		case "--jsx":
+			if i+1 >= len(args) {
+				return false
+			}
+			switch args[i+1] {
+			case "react", "preserve", "react-jsx", "react-jsxdev", "react-native":
+				i++
+			default:
+				return false
+			}
+		case "--pretty":
+			if i+1 < len(args) && (args[i+1] == "false" || args[i+1] == "true") {
+				i++
+			}
+		case "--pretty=false", "--pretty=true":
+		default:
+			if !localTarget(args[i], false) || !typeScriptSource(args[i]) {
+				return false
+			}
+			files = true
+		}
+	}
+	return noEmit && !(project && files)
 }
 
 func localTarget(s string, goPackage bool) bool {

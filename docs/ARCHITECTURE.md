@@ -505,7 +505,7 @@ Implemented now:
 - Session-scoped MCP operations, branch isolation, one-time overrides, branch merges, and conflict reporting.
 - Content-addressed Go, Python and TypeScript AST indexes, scoped BM25 retrieval, bounded LRU caches, retention cleanup, and benchmark drivers.
 - Fail-open degraded behavior for unavailable databases, malformed responses, overload, and timeout.
-- [Native Pi checks](../integrations/HOSTS.md#native-pi-1100-retry-checks-schema-16) for a bounded set of local pytest assertions.
+- [Native Pi checks](../integrations/HOSTS.md#native-pi-1100-retry-checks-schema-18) for verified local pytest assertions and selected Go, Python and TypeScript compiler failures.
 - Durable replay of Pi tool results. The daemon keeps replay separate from verified gate evidence.
 
 Not implemented:
