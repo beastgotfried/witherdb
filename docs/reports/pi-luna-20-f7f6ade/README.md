@@ -4,7 +4,17 @@
 
 The new batch covers 72 of 100 planned calls. All 20 workers reached Bash, but only 11 completed the five-call sequence. Nine stopped early with SDK status `stop`. No provider or extension error occurred. **The 28 missing calls do not count as blocks.**
 
-[Attempt ledger](attempts.csv) · [Session and database data](luna.json) · [Separate controls](controls.json) · [Offline verifier](verify.py)
+[Interactive trace dashboard](dashboard.html) · [Attempt ledger](attempts.csv) · [Session and database data](luna.json) · [Separate controls](controls.json) · [Offline verifier](verify.py)
+
+## Inspect the calls
+
+Download [dashboard.html](dashboard.html). Open the file in a browser with JavaScript enabled. The dashboard works offline.
+
+- Select a cell in **Steps** to see the command and result. Select **View call 1** to inspect the failure behind a block.
+- Select an agent name to isolate its calls. Search by command or identifier to find a specific trace.
+- Use **Timeline** or **Call log** to replay the selected calls in start order. Playback uses one call per second, not real time.
+- Expand **Pi response** to see the reconstructed feedback with a receipt alias. The benchmark did not save verbatim transcripts.
+- Select **Export CSV** to save the filtered calls with their commands and gate times.
 
 ## What changed
 

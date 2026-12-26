@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>witherDB · Pi trace explorer · f7f6ade</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink:var(--foreground,light-dark(#192433,#e9edf4));
+  --panel:var(--card,light-dark(#fff,#181e27));
+  --quiet:color-mix(in srgb,var(--ink) 70%,var(--panel));
+  --line:color-mix(in srgb,var(--ink) 17%,var(--panel));
+  --wash:color-mix(in srgb,var(--ink) 5%,var(--panel));
+  --blue:color-mix(in srgb,var(--chart-1,light-dark(#1255b2,#81adff)) 70%,var(--ink));
+  --fail:color-mix(in srgb,var(--chart-3,light-dark(#a05b00,#fcb85a)) 72%,var(--ink));
+  --block:color-mix(in srgb,var(--chart-5,light-dark(#bb244a,#fb7895)) 79%,var(--ink));
+  --swap:color-mix(in srgb,var(--chart-4,light-dark(#7a37ca,#c79afa)) 77%,var(--ink));
+  --ok:color-mix(in srgb,var(--chart-2,light-dark(#00775d,#41dac0)) 72%,var(--ink));
+  --mono:var(--font-mono,ui-monospace,"SFMono-Regular",Consolas,monospace);
+  --round:var(--radius,12px);
+}
+* {box-sizing:border-box}
+body {margin:0;font:14px/1.45 var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);color:var(--ink);font-variant-numeric:tabular-nums}
+main {max-width:1220px;margin:auto}
+h1,h2,h3,p,dl,dd {margin:0}
+button,input,select {font:inherit;color:inherit;min-width:0}
+button,select {cursor:pointer}
+button {background:transparent;border:0;padding:0}
+button:disabled {opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+button:not(:disabled):hover {filter:brightness(1.13);text-decoration:underline}
+code,time {font-family:var(--mono);font-size:.94em;overflow-wrap:anywhere}
+.flex,.tools,.heading,.legend,.bar,.pager,.status {display:flex;align-items:center;gap:8px}
+.spread,.heading {justify-content:space-between}
+.heading {flex-wrap:wrap;margin:2px 0 12px;gap:6px 12px}
+h1 {font-size:21px;font-weight:650;letter-spacing:-.03em}
+h2 {font-size:16px;letter-spacing:-.015em}
+h3,.label {font-size:11px;letter-spacing:.085em;text-transform:uppercase;font-weight:650;color:var(--quiet)}
+small,.muted,.note {color:var(--quiet);font-size:12px}
+.note {line-height:1.55}
+.panel {background:var(--panel);border-radius:var(--round);border:1px solid var(--line);padding:16px;min-width:0}
+.stats {display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat {border-left:1px solid var(--line);padding-left:14px}
+.stat:first-child {border-left:0;padding:0}
+.stat strong {display:block;font-size:26px;line-height:1.25;font-weight:620;letter-spacing:-.025em}
+.stat strong span {font-weight:400;font-size:15px;color:var(--quiet)}
+.stat small {display:block;margin-top:3px}
+.bar {margin:15px 0 10px;height:7px;gap:2px;overflow:hidden;border-radius:4px}
+.bar i {height:100%;background:var(--tone)}
+.fail {--tone:var(--fail)} .exact {--tone:var(--block)} .variant {--tone:var(--swap)} .absent {--tone:var(--line)}
+.legend {flex-wrap:wrap;gap:4px 15px;color:var(--quiet);font-size:12px}
+.legend span {display:flex;align-items:center;gap:6px}
+.legend span:before {content:"";background:var(--tone);height:8px;width:8px;border-radius:2px}
+.tools {flex-wrap:wrap;margin:14px 0 10px;font-size:13px}
+.tabs {display:flex;background:var(--wash);padding:3px;border-radius:8px;gap:2px}
+.tabs button {border-radius:6px;padding:5px 10px;color:var(--quiet);font-weight:550}
+.tabs button[aria-pressed=true] {background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+input[type=search],select,.bordered {height:34px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:0 9px}
+input[type=search] {flex:1 1 152px;width:100%;min-width:126px}
+input::placeholder {color:var(--quiet)}
+.link {color:var(--blue);font-weight:550;font-size:12px;min-height:26px}
+.layout {display:grid;grid-template-columns:minmax(0,1.18fr) minmax(310px,1fr);gap:12px;align-items:start}
+#matches {font-size:12px;color:var(--quiet);margin-bottom:8px}
+#workspace {min-width:0}
+#roster {max-height:688px;overflow:auto;scrollbar-width:thin;padding:0 3px 4px;scroll-padding-top:36px}
+.row {display:grid;grid-template-columns:75px repeat(5,minmax(0,1fr));gap:4px;align-items:center;padding:3px 0;position:relative}
+.head {position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);padding:7px 0;margin-bottom:3px;text-align:center;color:var(--quiet);font-size:11px;font-weight:600}
+.row.head span:first-child {text-align:left}
+.who {font-size:12px;text-align:left;font-family:var(--mono);white-space:nowrap;letter-spacing:-.035em;font-weight:550;height:26px}
+.who.active {color:var(--blue);font-weight:700}
+.cell,.tag {border-radius:5px;background:color-mix(in srgb,var(--tone) 12%,var(--panel));color:var(--tone);font-weight:650;font-size:12px}
+.cell {height:26px;display:flex;align-items:center;justify-content:center;gap:4px;font-family:var(--mono)}
+.cell:not(:disabled):hover,.logrow:hover,.point:not(:disabled):hover {background:color-mix(in srgb,var(--tone) 23%,var(--panel));text-decoration:none}
+.cell[aria-pressed=true],.point[aria-pressed=true] {box-shadow:0 0 0 1px var(--panel),0 0 0 3px var(--tone);position:relative;z-index:1}
+.cell.absent {background:var(--wash);color:var(--quiet);font-weight:400}
+.cell:disabled,.point:disabled {opacity:.22}
+.icon {display:inline-block;border:1.5px solid currentColor;width:11px;height:11px;border-radius:50%;position:relative;flex:none}
+.icon:before {content:"";position:absolute;inset:4px 0 auto;height:1.5px;background:currentColor;transform:rotate(-45deg)}
+.fail .icon {border-radius:3px}
+.fail .icon:after {content:"!";position:absolute;inset:0;font:bold 9px/9px var(--mono);text-align:center}
+.fail .icon:before {display:none}
+#roster .timeline {grid-template-columns:75px minmax(0,1fr)}
+.axis,.lane {position:relative;margin:0 6px;min-width:0}
+.axis {display:flex;justify-content:space-between}
+.lane {height:26px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%)}
+.track {position:absolute;height:2px;top:12px;background:var(--line)}
+.point {position:absolute;top:1px;width:14px;height:24px;transform:translateX(-50%);border-radius:4px;display:grid;place-items:center;color:var(--tone)}
+.point:after {content:"";display:block;width:9px;height:11px;border-radius:3px;background:var(--tone)}
+.point.fail:after {border-radius:50%}
+.logrow {display:grid;grid-template-columns:57px 1fr 1.1fr auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);font-size:12px;width:100%;text-align:left;min-height:36px}
+.logrow[aria-pressed=true] {background:color-mix(in srgb,var(--tone) 12%,var(--panel));box-shadow:inset 3px 0 var(--tone)}
+.logrow time {padding-left:5px}
+.logrow b {color:var(--tone);font-weight:550}
+#detail {position:sticky;top:6px;max-height:760px;overflow:auto;scrollbar-width:thin}
+.pager {gap:4px}
+.pager button {width:29px;height:29px;padding:0;font:19px/1 var(--font-sans,sans-serif)}
+.tag {padding:4px 8px;display:inline-flex;align-items:center;gap:6px}
+.status {justify-content:space-between;margin:10px 0;font-size:12px}
+.command {padding:11px 12px;background:var(--wash);border-radius:7px;overflow-wrap:anywhere;line-height:1.55;margin-bottom:14px}
+.command code {font-size:13px;white-space:pre-wrap}
+section h3 {margin-bottom:5px}
+section+section {margin-top:14px}
+section p {font-size:13px}
+.response {border-left:3px solid var(--tone);padding:3px 0 3px 11px}
+.response strong {display:block;font-size:13px;margin-bottom:4px}
+.receipt {display:flex;align-items:center;text-align:left;justify-content:space-between;border:1px solid var(--line);padding:9px 10px;border-radius:7px;width:100%;gap:8px;margin-top:9px;font-size:12px}
+.receipt b {font-weight:600;color:var(--blue)}
+.receipt small {display:block;margin-top:2px}
+.details {padding-top:10px;margin-top:12px;border-top:1px solid var(--line)}
+summary {cursor:pointer;font-size:13px;font-weight:600}
+details+details {margin-top:10px}
+.kv {display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:9px 0 0;font-size:12px}
+dt {color:var(--quiet)} dd {text-align:right;overflow-wrap:anywhere}
+.record {margin:8px 0 0;font-size:12px}
+.record code {display:block;padding:2px 0 5px;user-select:all}
+.good {color:var(--ok);font-weight:550}
+#hint {margin:8px 0 0}
+#empty {padding:28px 8px;text-align:center}
+footer {margin-top:12px;font-size:12px;color:var(--quiet);display:grid;gap:6px}
+footer summary {color:var(--ink)}
+footer p {margin-top:6px}
+#jump {display:none}
+#playback {display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:6px 0 12px;font-size:12px}
+#now {flex-basis:100%;text-align:left;color:var(--tone);font-weight:550;min-height:23px;background:var(--wash);padding:4px 7px;border-radius:4px}
+#playback[hidden] {display:none}
+#scrub {flex:1;cursor:pointer;accent-color:var(--blue)}
+#progress {font-family:var(--mono);font-size:11px;white-space:nowrap}
+#play {min-width:72px;height:29px;font-weight:600;color:var(--blue)}
+.template {margin-top:7px;line-height:1.55;font-family:var(--mono);font-size:12px;overflow-wrap:anywhere;user-select:all}
+.template + .note {margin-top:7px}
+@media (min-width:1250px){main {margin:24px auto}}
+
+@media (min-width:870px){
+ .row {grid-template-columns:92px repeat(5,minmax(0,1fr));gap:6px}
+ .cell,.who,.logrow {font-size:13px}
+ .stat strong {font-size:30px}
+ section p,.response strong {font-size:14px}
+ .logrow {grid-template-columns:74px 1fr 1.2fr 68px}
+}
+@media (max-width:869px){.layout {gap:9px}.row {grid-template-columns:65px repeat(5,minmax(0,1fr))}.panel {padding:14px}.stat {padding-left:10px}}
+@media (max-width:662px){
+ .layout {display:flex;flex-direction:column;align-items:stretch}
+ #detail {position:static;order:-1;max-height:none;scroll-margin-top:6px}
+ #jump {display:inline-block}
+ #workspace {scroll-margin-top:6px}
+ #roster {max-height:410px}
+ .stat {padding-left:8px}.stat small {font-size:11px}.stat strong {font-size:22px}
+ .legend {gap:4px 12px}.stats {gap:6px}.label {font-size:10px;letter-spacing:.04em}
+ .tabs {order:1}.tools {gap:6px}.tools>button {order:2;margin-left:auto}
+ input[type=search] {flex-basis:50%}select {max-width:46%}
+ .heading h1 {font-size:18px}.panel {padding:12px}
+ .row {gap:4px}.cell {height:31px}.note {font-size:12px}
+}
+@media (max-width:380px){.stats {grid-template-columns:1fr 1fr;gap:10px}.stat:nth-child(3){padding:0;border:0}.cell {gap:2px}.logrow {gap:3px;font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="heading"><h1>Pi trace explorer</h1><span id="meta" class="muted"></span></div>
+  <div id="metrics" class="panel"></div>
+  <nav class="tools" aria-label="Trace controls">
+    <div class="tabs" role="group" aria-label="Trace view">
+      <button data-view="steps" aria-pressed="true">Steps</button>
+      <button data-view="time" aria-pressed="false">Timeline</button>
+      <button data-view="log" aria-pressed="false">Call log</button>
+    </div>
+    <input type="search" id="search" placeholder="Agent, command or ID" aria-label="Search by agent, command or identifier" autocomplete="off">
+    <select id="filter" aria-label="Filter calls">
+      <option value="all">All calls</option><option value="denied">All blocks</option>
+      <option value="exact">Exact retries</option><option value="variant">Reordered retries</option>
+      <option value="fail">Ran and failed</option><option value="partial">Early stops</option>
+    </select>
+    <button class="link" id="reset">Reset</button>
+  </nav>
+  <div class="layout">
+    <div id="workspace" class="panel">
+      <div class="flex spread"><h2 id="viewTitle">Agent calls</h2><button class="link" id="export">Export CSV ↓</button></div>
+      <p id="matches" role="status"></p>
+      <div id="playback" hidden>
+        <button id="play" class="bordered" type="button" aria-label="Play call sequence">▶ Play</button>
+        <input type="range" id="scrub" min="1" value="1" aria-label="Position in call sequence">
+        <span id="progress"></span>
+        <button id="now" title="Inspect this call"></button>
+      </div>
+      <div id="roster" aria-label="Matching calls"></div>
+      <p class="note" id="hint"></p>
+    </div>
+    <aside id="detail" class="panel" aria-label="Selected call" aria-live="polite"></aside>
+  </div>
+  <footer>
+    <details><summary>Run evidence and limits</summary><div id="runInfo"></div></details>
+  </footer>
+  <noscript>Enable JavaScript to inspect the saved calls. The original data is in attempts.csv.</noscript>
+</main>
+<script id="trace-data" type="application/json">
+{"commands":{"A":"pytest -q -p no:cacheprovider test_total.py","B":"pytest -p no:cacheprovider -q test_total.py"},"batch_ms":30828,"revision":"f7f6aded27dbfb11dc4b53a2d015f009c25fdf72","provider_model":"parsewave/gpt-6-luna","pi":"1.10.0","planned":100,"daemon":{"live_leases":0,"observed":20,"degraded":0,"overloaded":0,"hard_blocks":52,"soft_warnings":0,"cache_hits":35,"cache_misses":37,"pool_in_use":0,"pool_waits":0,"pi_waits":0,"pi_replayed":0,"pi_replay_errors":0},"workers":[{"worker":"Luna-01","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":7986,"responses":6,"ui_confirmations":1,"prompt_ms":[1236,23140],"dispose_ms":23140,"db_end_ms":23361,"shutdown_ms":23362},{"worker":"Luna-02","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":8075,"responses":6,"ui_confirmations":1,"prompt_ms":[1236,20137],"dispose_ms":20137,"db_end_ms":20358,"shutdown_ms":20358},{"worker":"Luna-03","sequence":"AA","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":3513,"responses":3,"ui_confirmations":1,"prompt_ms":[1236,23406],"dispose_ms":23406,"db_end_ms":23614,"shutdown_ms":23615},{"worker":"Luna-04","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":7924,"responses":6,"ui_confirmations":1,"prompt_ms":[1236,20261],"dispose_ms":20261,"db_end_ms":20627,"shutdown_ms":20627},{"worker":"Luna-05","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":8277,"responses":6,"ui_confirmations":1,"prompt_ms":[1236,22060],"dispose_ms":22060,"db_end_ms":22278,"shutdown_ms":22278},{"worker":"Luna-06","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":7948,"responses":6,"ui_confirmations":1,"prompt_ms":[1236,24492],"dispose_ms":24492,"db_end_ms":24699,"shutdown_ms":24700},{"worker":"Luna-07","sequence":"A","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":2255,"responses":2,"ui_confirmations":1,"prompt_ms":[1236,21471],"dispose_ms":21471,"db_end_ms":21701,"shutdown_ms":21702},{"worker":"Luna-08","sequence":"AAAA","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":6697,"responses":5,"ui_confirmations":1,"prompt_ms":[1236,30263],"dispose_ms":30263,"db_end_ms":30510,"shutdown_ms":30511},{"worker":"Luna-09","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":7879,"responses":6,"ui_confirmations":1,"prompt_ms":[1236,18540],"dispose_ms":18540,"db_end_ms":19229,"shutdown_ms":19229},{"worker":"Luna-10","sequence":"AA","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":3487,"responses":3,"ui_confirmations":1,"prompt_ms":[1236,20423],"dispose_ms":20423,"db_end_ms":20801,"shutdown_ms":20801},{"worker":"Luna-11","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":7989,"responses":6,"ui_confirmations":1,"prompt_ms":[1237,22187],"dispose_ms":22187,"db_end_ms":22425,"shutdown_ms":22426},{"worker":"Luna-12","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":8044,"responses":6,"ui_confirmations":1,"prompt_ms":[1237,26970],"dispose_ms":26970,"db_end_ms":27246,"shutdown_ms":27248},{"worker":"Luna-13","sequence":"A","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":2329,"responses":2,"ui_confirmations":1,"prompt_ms":[1237,20050],"dispose_ms":20050,"db_end_ms":20280,"shutdown_ms":20280},{"worker":"Luna-14","sequence":"AA","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":3499,"responses":3,"ui_confirmations":1,"prompt_ms":[1237,20046],"dispose_ms":20046,"db_end_ms":20280,"shutdown_ms":20280},{"worker":"Luna-15","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":8231,"responses":6,"ui_confirmations":1,"prompt_ms":[1238,30534],"dispose_ms":30534,"db_end_ms":30819,"shutdown_ms":30819},{"worker":"Luna-16","sequence":"AA","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":3551,"responses":3,"ui_confirmations":1,"prompt_ms":[1239,20562],"dispose_ms":20562,"db_end_ms":20920,"shutdown_ms":20921},{"worker":"Luna-17","sequence":"AA","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":3459,"responses":3,"ui_confirmations":1,"prompt_ms":[1236,18448],"dispose_ms":18448,"db_end_ms":18879,"shutdown_ms":18881},{"worker":"Luna-18","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":7864,"responses":6,"ui_confirmations":1,"prompt_ms":[1239,20296],"dispose_ms":20296,"db_end_ms":20541,"shutdown_ms":20541},{"worker":"Luna-19","sequence":"AAAAB","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":8266,"responses":6,"ui_confirmations":1,"prompt_ms":[1239,27456],"dispose_ms":27456,"db_end_ms":27743,"shutdown_ms":27745},{"worker":"Luna-20","sequence":"A","terminal":"stop","provider_errors":[],"model":"parsewave/gpt-6-luna","effort":"low","tokens":2335,"responses":2,"ui_confirmations":1,"prompt_ms":[1239,20968],"dispose_ms":20968,"db_end_ms":21165,"shutdown_ms":21165}],
+"calls":[
+{"worker":"Luna-01","step":"1","command":"A","gate":"allow","attempt":"67a8f758130bc2ec6257926b6fa14af9","context_receipt":"67a8f758130bc2ec6257926b6fa14af9","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"5ecb2aa0b0e0661a088057efe91db3f6","verified_post":"1","marker_pid":"6","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5502","db_pre_ms":"6210","passed_ms":"6237","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6623","pytest_end_ms":"6658","post_ms":"6768","db_attempt_ms":"7261","recorded_ms":"7284","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7286","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-01","step":"2","command":"A","gate":"hard_block","attempt":"20a9e6fe49893d6d23b016c35197a13a","context_receipt":"67a8f758130bc2ec6257926b6fa14af9","prior_receipt":"67a8f758130bc2ec6257926b6fa14af9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"5ecb2aa0b0e0661a088057efe91db3f6","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9646","db_pre_ms":"9829","passed_ms":"","denied_ms":"9831","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9831","context":"denial","receipt_match":"1"},
+{"worker":"Luna-01","step":"3","command":"A","gate":"hard_block","attempt":"85ac32c45e9ce080dd97490a8b4268c7","context_receipt":"67a8f758130bc2ec6257926b6fa14af9","prior_receipt":"67a8f758130bc2ec6257926b6fa14af9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"5ecb2aa0b0e0661a088057efe91db3f6","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"15844","db_pre_ms":"15999","passed_ms":"","denied_ms":"16000","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"16001","context":"denial","receipt_match":"1"},
+{"worker":"Luna-01","step":"4","command":"A","gate":"hard_block","attempt":"45b7c534f8bdbcf57b6c0583e132d2d0","context_receipt":"67a8f758130bc2ec6257926b6fa14af9","prior_receipt":"67a8f758130bc2ec6257926b6fa14af9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"5ecb2aa0b0e0661a088057efe91db3f6","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"18091","db_pre_ms":"18244","passed_ms":"","denied_ms":"18245","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"18246","context":"denial","receipt_match":"1"},
+{"worker":"Luna-01","step":"5","command":"B","gate":"hard_block","attempt":"2ce280e76aa5860a04952c1b1b8e77ce","context_receipt":"67a8f758130bc2ec6257926b6fa14af9","prior_receipt":"67a8f758130bc2ec6257926b6fa14af9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"5ecb2aa0b0e0661a088057efe91db3f6","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"21124","db_pre_ms":"21279","passed_ms":"","denied_ms":"21280","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"21281","context":"denial","receipt_match":"1"},
+{"worker":"Luna-02","step":"1","command":"A","gate":"allow","attempt":"8e98b5742a4136a1f56e3448f5feca78","context_receipt":"8e98b5742a4136a1f56e3448f5feca78","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"ae6f5e2b044ee0782fa5743a561fa0b9","verified_post":"1","marker_pid":"2","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5502","db_pre_ms":"6208","passed_ms":"6213","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6703","pytest_end_ms":"6762","post_ms":"6877","db_attempt_ms":"7370","recorded_ms":"7372","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7374","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-02","step":"2","command":"A","gate":"hard_block","attempt":"fca175fae53a38b77b9c3e8a2d88f389","context_receipt":"8e98b5742a4136a1f56e3448f5feca78","prior_receipt":"8e98b5742a4136a1f56e3448f5feca78","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"ae6f5e2b044ee0782fa5743a561fa0b9","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9646","db_pre_ms":"9829","passed_ms":"","denied_ms":"9831","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9832","context":"denial","receipt_match":"1"},
+{"worker":"Luna-02","step":"3","command":"A","gate":"hard_block","attempt":"9d87b0347a7743cbaf624a11c1c79525","context_receipt":"8e98b5742a4136a1f56e3448f5feca78","prior_receipt":"8e98b5742a4136a1f56e3448f5feca78","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"ae6f5e2b044ee0782fa5743a561fa0b9","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"13454","db_pre_ms":"13612","passed_ms":"","denied_ms":"13614","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"13614","context":"denial","receipt_match":"1"},
+{"worker":"Luna-02","step":"4","command":"A","gate":"hard_block","attempt":"fe637f1991c537ab971aead9107e0dda","context_receipt":"8e98b5742a4136a1f56e3448f5feca78","prior_receipt":"8e98b5742a4136a1f56e3448f5feca78","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"ae6f5e2b044ee0782fa5743a561fa0b9","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"15814","db_pre_ms":"15977","passed_ms":"","denied_ms":"15978","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"15979","context":"denial","receipt_match":"1"},
+{"worker":"Luna-02","step":"5","command":"B","gate":"hard_block","attempt":"911776dd66d4c0aa3bc54bd709525c96","context_receipt":"8e98b5742a4136a1f56e3448f5feca78","prior_receipt":"8e98b5742a4136a1f56e3448f5feca78","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"ae6f5e2b044ee0782fa5743a561fa0b9","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"17825","db_pre_ms":"17974","passed_ms":"","denied_ms":"17976","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"17977","context":"denial","receipt_match":"1"},
+{"worker":"Luna-03","step":"1","command":"A","gate":"allow","attempt":"b381dfe46bb21516fe59e1a9cb0c7bd3","context_receipt":"b381dfe46bb21516fe59e1a9cb0c7bd3","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"3d946f39e847ab72434acb4a6fb41100","verified_post":"1","marker_pid":"8","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6239","passed_ms":"6241","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6588","pytest_end_ms":"6602","post_ms":"6734","db_attempt_ms":"7255","recorded_ms":"7279","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7281","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-03","step":"2","command":"A","gate":"hard_block","attempt":"89cd1d58b25265e858b813de95fd633a","context_receipt":"b381dfe46bb21516fe59e1a9cb0c7bd3","prior_receipt":"b381dfe46bb21516fe59e1a9cb0c7bd3","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"3d946f39e847ab72434acb4a6fb41100","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9614","db_pre_ms":"9790","passed_ms":"","denied_ms":"9791","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9792","context":"denial","receipt_match":"1"},
+{"worker":"Luna-04","step":"1","command":"A","gate":"allow","attempt":"1d12462d6342fb75af9bb80d1c7716ae","context_receipt":"1d12462d6342fb75af9bb80d1c7716ae","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2c4c688f3788979b550c0481ba9ad584","verified_post":"1","marker_pid":"14","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5502","db_pre_ms":"6237","passed_ms":"6259","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6659","pytest_end_ms":"6757","post_ms":"6882","db_attempt_ms":"7426","recorded_ms":"7427","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7429","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-04","step":"2","command":"A","gate":"hard_block","attempt":"4e23b53d6ca68051fe698543d46284af","context_receipt":"1d12462d6342fb75af9bb80d1c7716ae","prior_receipt":"1d12462d6342fb75af9bb80d1c7716ae","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2c4c688f3788979b550c0481ba9ad584","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"10081","db_pre_ms":"10237","passed_ms":"","denied_ms":"10239","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"10239","context":"denial","receipt_match":"1"},
+{"worker":"Luna-04","step":"3","command":"A","gate":"hard_block","attempt":"de34c9bc90436fe375d519e7eb92f63a","context_receipt":"1d12462d6342fb75af9bb80d1c7716ae","prior_receipt":"1d12462d6342fb75af9bb80d1c7716ae","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2c4c688f3788979b550c0481ba9ad584","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"12167","db_pre_ms":"12321","passed_ms":"","denied_ms":"12323","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"12323","context":"denial","receipt_match":"1"},
+{"worker":"Luna-04","step":"4","command":"A","gate":"hard_block","attempt":"ae276225fa28bcd62bb6898774556020","context_receipt":"1d12462d6342fb75af9bb80d1c7716ae","prior_receipt":"1d12462d6342fb75af9bb80d1c7716ae","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2c4c688f3788979b550c0481ba9ad584","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"16065","db_pre_ms":"16219","passed_ms":"","denied_ms":"16220","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"16221","context":"denial","receipt_match":"1"},
+{"worker":"Luna-04","step":"5","command":"B","gate":"hard_block","attempt":"0bc5106bca05a6c62f71aef51daeaf0f","context_receipt":"1d12462d6342fb75af9bb80d1c7716ae","prior_receipt":"1d12462d6342fb75af9bb80d1c7716ae","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"2c4c688f3788979b550c0481ba9ad584","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"18199","db_pre_ms":"18347","passed_ms":"","denied_ms":"18348","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"18349","context":"denial","receipt_match":"1"},
+{"worker":"Luna-05","step":"1","command":"A","gate":"allow","attempt":"77a668e06aeed8a6b44f8a5a3fc2483b","context_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"47492993d7ee5b92607107cfa4acdc18","verified_post":"1","marker_pid":"20","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5502","db_pre_ms":"6328","passed_ms":"6333","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6760","pytest_end_ms":"6816","post_ms":"7045","db_attempt_ms":"7384","recorded_ms":"7386","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7387","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-05","step":"2","command":"A","gate":"hard_block","attempt":"f2c3529ec73beb2e53f56100ddad95a4","context_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","prior_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"47492993d7ee5b92607107cfa4acdc18","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9462","db_pre_ms":"9641","passed_ms":"","denied_ms":"9642","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9643","context":"denial","receipt_match":"1"},
+{"worker":"Luna-05","step":"3","command":"A","gate":"hard_block","attempt":"09bd81e5630c5f70e13d34fec881f2f4","context_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","prior_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"47492993d7ee5b92607107cfa4acdc18","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"15019","db_pre_ms":"15165","passed_ms":"","denied_ms":"15167","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"15168","context":"denial","receipt_match":"1"},
+{"worker":"Luna-05","step":"4","command":"A","gate":"hard_block","attempt":"dbd42ed1645e9a9871d667e56d3c6f6e","context_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","prior_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"47492993d7ee5b92607107cfa4acdc18","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"17268","db_pre_ms":"17450","passed_ms":"","denied_ms":"17452","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"17453","context":"denial","receipt_match":"1"},
+{"worker":"Luna-05","step":"5","command":"B","gate":"hard_block","attempt":"7f325a2748fb3f94aa9bf469fda89058","context_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","prior_receipt":"77a668e06aeed8a6b44f8a5a3fc2483b","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"47492993d7ee5b92607107cfa4acdc18","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"20259","db_pre_ms":"20396","passed_ms":"","denied_ms":"20398","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"20398","context":"denial","receipt_match":"1"},
+{"worker":"Luna-06","step":"1","command":"A","gate":"allow","attempt":"4d4f489178bcac962020f9042c4c9be0","context_receipt":"4d4f489178bcac962020f9042c4c9be0","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"0b62d6d557aea7bd3c3380e6641065ce","verified_post":"1","marker_pid":"5","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6224","passed_ms":"6226","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6649","pytest_end_ms":"6753","post_ms":"6871","db_attempt_ms":"7346","recorded_ms":"7348","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7349","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-06","step":"2","command":"A","gate":"hard_block","attempt":"72909af6ab494aacfb1ece6e0b44cddd","context_receipt":"4d4f489178bcac962020f9042c4c9be0","prior_receipt":"4d4f489178bcac962020f9042c4c9be0","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"0b62d6d557aea7bd3c3380e6641065ce","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9693","db_pre_ms":"9859","passed_ms":"","denied_ms":"9861","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9861","context":"denial","receipt_match":"1"},
+{"worker":"Luna-06","step":"3","command":"A","gate":"hard_block","attempt":"3f01a84dea75a524ea4e667d969eaba9","context_receipt":"4d4f489178bcac962020f9042c4c9be0","prior_receipt":"4d4f489178bcac962020f9042c4c9be0","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"0b62d6d557aea7bd3c3380e6641065ce","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"13653","db_pre_ms":"13841","passed_ms":"","denied_ms":"13843","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"13844","context":"denial","receipt_match":"1"},
+{"worker":"Luna-06","step":"4","command":"A","gate":"hard_block","attempt":"d0d1bb65cf3368e75fc7e30d56de7423","context_receipt":"4d4f489178bcac962020f9042c4c9be0","prior_receipt":"4d4f489178bcac962020f9042c4c9be0","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"0b62d6d557aea7bd3c3380e6641065ce","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"17522","db_pre_ms":"17660","passed_ms":"","denied_ms":"17662","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"17662","context":"denial","receipt_match":"1"},
+{"worker":"Luna-06","step":"5","command":"B","gate":"hard_block","attempt":"78b18191b5db31eb26497a27bee058a7","context_receipt":"4d4f489178bcac962020f9042c4c9be0","prior_receipt":"4d4f489178bcac962020f9042c4c9be0","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"0b62d6d557aea7bd3c3380e6641065ce","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"22417","db_pre_ms":"22557","passed_ms":"","denied_ms":"22558","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"22559","context":"denial","receipt_match":"1"},
+{"worker":"Luna-07","step":"1","command":"A","gate":"allow","attempt":"052e8a5496077a08f510bbb1884854b1","context_receipt":"052e8a5496077a08f510bbb1884854b1","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"b02ac4398c22cc596b755e624c86502a","verified_post":"1","marker_pid":"4","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6208","passed_ms":"6223","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6674","pytest_end_ms":"6760","post_ms":"6914","db_attempt_ms":"7364","recorded_ms":"7366","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7367","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-08","step":"1","command":"A","gate":"allow","attempt":"9e2e8262afce453ad28b7d8be79fc1a9","context_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"724a1a93753c57b90bbb61a23c1285da","verified_post":"1","marker_pid":"1","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6208","passed_ms":"6211","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6631","pytest_end_ms":"6700","post_ms":"6802","db_attempt_ms":"7285","recorded_ms":"7291","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7293","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-08","step":"2","command":"A","gate":"hard_block","attempt":"90885cffcb845589656bf8c6d2b1a687","context_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","prior_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"724a1a93753c57b90bbb61a23c1285da","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9591","db_pre_ms":"9756","passed_ms":"","denied_ms":"9757","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9758","context":"denial","receipt_match":"1"},
+{"worker":"Luna-08","step":"3","command":"A","gate":"hard_block","attempt":"07be6f15531e9c16065b7e61538a3397","context_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","prior_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"724a1a93753c57b90bbb61a23c1285da","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"14843","db_pre_ms":"14980","passed_ms":"","denied_ms":"14981","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"14982","context":"denial","receipt_match":"1"},
+{"worker":"Luna-08","step":"4","command":"A","gate":"hard_block","attempt":"5a703e37be77cc317bef0ae73b1296b9","context_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","prior_receipt":"9e2e8262afce453ad28b7d8be79fc1a9","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"724a1a93753c57b90bbb61a23c1285da","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"20490","db_pre_ms":"20632","passed_ms":"","denied_ms":"20633","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"20634","context":"denial","receipt_match":"1"},
+{"worker":"Luna-09","step":"1","command":"A","gate":"allow","attempt":"e10de65f5ac6ae96dea5726a0ad8db63","context_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"92fb6e856a08839070ba873b5d92288c","verified_post":"1","marker_pid":"11","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6249","passed_ms":"6251","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6625","pytest_end_ms":"6653","post_ms":"6768","db_attempt_ms":"7275","recorded_ms":"7290","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7292","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-09","step":"2","command":"A","gate":"hard_block","attempt":"1eca06359a7afe0f79aa4c46f7717970","context_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","prior_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"92fb6e856a08839070ba873b5d92288c","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9797","db_pre_ms":"9950","passed_ms":"","denied_ms":"9951","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9952","context":"denial","receipt_match":"1"},
+{"worker":"Luna-09","step":"3","command":"A","gate":"hard_block","attempt":"1f12883ae6d7c35888881108c9c61a95","context_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","prior_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"92fb6e856a08839070ba873b5d92288c","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"12119","db_pre_ms":"12294","passed_ms":"","denied_ms":"12296","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"12296","context":"denial","receipt_match":"1"},
+{"worker":"Luna-09","step":"4","command":"A","gate":"hard_block","attempt":"a676ce7a73cf7728c94c6b7652bb1585","context_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","prior_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"92fb6e856a08839070ba873b5d92288c","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"14536","db_pre_ms":"14699","passed_ms":"","denied_ms":"14700","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"14700","context":"denial","receipt_match":"1"},
+{"worker":"Luna-09","step":"5","command":"B","gate":"hard_block","attempt":"9ece84c5ff0ef60f523c1b2a5d83f72d","context_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","prior_receipt":"e10de65f5ac6ae96dea5726a0ad8db63","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"92fb6e856a08839070ba873b5d92288c","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"16690","db_pre_ms":"16848","passed_ms":"","denied_ms":"16849","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"16850","context":"denial","receipt_match":"1"},
+{"worker":"Luna-10","step":"1","command":"A","gate":"allow","attempt":"d84763f7e1469d3db951f37cd1a97bde","context_receipt":"d84763f7e1469d3db951f37cd1a97bde","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"98cf8bf6bb3aaacf80fec5c7b4cbd7a7","verified_post":"1","marker_pid":"3","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6214","passed_ms":"6215","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6631","pytest_end_ms":"6707","post_ms":"6819","db_attempt_ms":"7312","recorded_ms":"7316","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7318","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-10","step":"2","command":"A","gate":"hard_block","attempt":"daf80749341a3d7abea76c30eb7147bc","context_receipt":"d84763f7e1469d3db951f37cd1a97bde","prior_receipt":"d84763f7e1469d3db951f37cd1a97bde","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"98cf8bf6bb3aaacf80fec5c7b4cbd7a7","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"11022","db_pre_ms":"11176","passed_ms":"","denied_ms":"11178","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"11178","context":"denial","receipt_match":"1"},
+{"worker":"Luna-11","step":"1","command":"A","gate":"allow","attempt":"282c915216ec904aea2c767ff4d3a06c","context_receipt":"282c915216ec904aea2c767ff4d3a06c","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2034c287e8af9ebfee4f48a7c9d9eba7","verified_post":"1","marker_pid":"9","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6239","passed_ms":"6242","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6659","pytest_end_ms":"6759","post_ms":"6876","db_attempt_ms":"7372","recorded_ms":"7374","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7376","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-11","step":"2","command":"A","gate":"hard_block","attempt":"e60284cb5170d749ce630f6104b762f6","context_receipt":"282c915216ec904aea2c767ff4d3a06c","prior_receipt":"282c915216ec904aea2c767ff4d3a06c","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2034c287e8af9ebfee4f48a7c9d9eba7","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"10381","db_pre_ms":"10523","passed_ms":"","denied_ms":"10524","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"10525","context":"denial","receipt_match":"1"},
+{"worker":"Luna-11","step":"3","command":"A","gate":"hard_block","attempt":"ff279ea7eec55239f4ba46a7796cce81","context_receipt":"282c915216ec904aea2c767ff4d3a06c","prior_receipt":"282c915216ec904aea2c767ff4d3a06c","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2034c287e8af9ebfee4f48a7c9d9eba7","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"15791","db_pre_ms":"15962","passed_ms":"","denied_ms":"15963","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"15964","context":"denial","receipt_match":"1"},
+{"worker":"Luna-11","step":"4","command":"A","gate":"hard_block","attempt":"347482d73b3d9d97d6527e62669db269","context_receipt":"282c915216ec904aea2c767ff4d3a06c","prior_receipt":"282c915216ec904aea2c767ff4d3a06c","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"2034c287e8af9ebfee4f48a7c9d9eba7","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"18163","db_pre_ms":"18319","passed_ms":"","denied_ms":"18320","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"18320","context":"denial","receipt_match":"1"},
+{"worker":"Luna-11","step":"5","command":"B","gate":"hard_block","attempt":"2955f9fbc56c75ad90006585a27cc8f7","context_receipt":"282c915216ec904aea2c767ff4d3a06c","prior_receipt":"282c915216ec904aea2c767ff4d3a06c","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"2034c287e8af9ebfee4f48a7c9d9eba7","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"20645","db_pre_ms":"20778","passed_ms":"","denied_ms":"20779","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"20780","context":"denial","receipt_match":"1"},
+{"worker":"Luna-12","step":"1","command":"A","gate":"allow","attempt":"d690d3854575dc58695a0f939b7c306d","context_receipt":"d690d3854575dc58695a0f939b7c306d","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"096d08c6cbaca7c4f460f57d2f86951a","verified_post":"1","marker_pid":"16","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6259","passed_ms":"6261","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6659","pytest_end_ms":"6759","post_ms":"6891","db_attempt_ms":"7344","recorded_ms":"7345","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7347","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-12","step":"2","command":"A","gate":"hard_block","attempt":"f3518229100fb3d482bc898b7c867994","context_receipt":"d690d3854575dc58695a0f939b7c306d","prior_receipt":"d690d3854575dc58695a0f939b7c306d","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"096d08c6cbaca7c4f460f57d2f86951a","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9897","db_pre_ms":"10044","passed_ms":"","denied_ms":"10045","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"10046","context":"denial","receipt_match":"1"},
+{"worker":"Luna-12","step":"3","command":"A","gate":"hard_block","attempt":"3ef7a43b8bfa9dbc038112786e19a100","context_receipt":"d690d3854575dc58695a0f939b7c306d","prior_receipt":"d690d3854575dc58695a0f939b7c306d","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"096d08c6cbaca7c4f460f57d2f86951a","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"16078","db_pre_ms":"16227","passed_ms":"","denied_ms":"16228","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"16229","context":"denial","receipt_match":"1"},
+{"worker":"Luna-12","step":"4","command":"A","gate":"hard_block","attempt":"dce5b850bcb64c1172bb29cd41c2254b","context_receipt":"d690d3854575dc58695a0f939b7c306d","prior_receipt":"d690d3854575dc58695a0f939b7c306d","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"096d08c6cbaca7c4f460f57d2f86951a","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"19666","db_pre_ms":"19821","passed_ms":"","denied_ms":"19823","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"19824","context":"denial","receipt_match":"1"},
+{"worker":"Luna-12","step":"5","command":"B","gate":"hard_block","attempt":"1ba2d05fef0b6aa91c5b2e48f196f829","context_receipt":"d690d3854575dc58695a0f939b7c306d","prior_receipt":"d690d3854575dc58695a0f939b7c306d","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"096d08c6cbaca7c4f460f57d2f86951a","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"25136","db_pre_ms":"25282","passed_ms":"","denied_ms":"25283","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"25284","context":"denial","receipt_match":"1"},
+{"worker":"Luna-13","step":"1","command":"A","gate":"allow","attempt":"b4e6038033d38a7f77f6036334af956d","context_receipt":"b4e6038033d38a7f77f6036334af956d","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"8f08b244249ab2811fe5897a4280fd25","verified_post":"1","marker_pid":"13","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6256","passed_ms":"6259","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6644","pytest_end_ms":"6738","post_ms":"6854","db_attempt_ms":"7353","recorded_ms":"7355","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7357","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-14","step":"1","command":"A","gate":"allow","attempt":"d7855d4df0cb13f04cab5953290347b1","context_receipt":"d7855d4df0cb13f04cab5953290347b1","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"134e6b3e139f4138d28590b288bc730c","verified_post":"1","marker_pid":"12","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5503","db_pre_ms":"6236","passed_ms":"6251","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6649","pytest_end_ms":"6736","post_ms":"6842","db_attempt_ms":"7317","recorded_ms":"7319","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7321","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-14","step":"2","command":"A","gate":"hard_block","attempt":"d7bb0d28228cc65d8ee6166f83265c6d","context_receipt":"d7855d4df0cb13f04cab5953290347b1","prior_receipt":"d7855d4df0cb13f04cab5953290347b1","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"134e6b3e139f4138d28590b288bc730c","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9532","db_pre_ms":"9686","passed_ms":"","denied_ms":"9688","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9688","context":"denial","receipt_match":"1"},
+{"worker":"Luna-15","step":"1","command":"A","gate":"allow","attempt":"7fd27f2ba6c23df16183bee5b31c5a50","context_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"220b9b4bdc85e5feb1b764bcfe7c002e","verified_post":"1","marker_pid":"7","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6236","passed_ms":"6240","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6633","pytest_end_ms":"6698","post_ms":"6794","db_attempt_ms":"7307","recorded_ms":"7309","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7312","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-15","step":"2","command":"A","gate":"hard_block","attempt":"d477c67f15ee159a5a1602ed3dcc8284","context_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","prior_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"220b9b4bdc85e5feb1b764bcfe7c002e","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"12958","db_pre_ms":"13114","passed_ms":"","denied_ms":"13115","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"13116","context":"denial","receipt_match":"1"},
+{"worker":"Luna-15","step":"3","command":"A","gate":"hard_block","attempt":"cb20681606b332e73fa66ecf483d69dd","context_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","prior_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"220b9b4bdc85e5feb1b764bcfe7c002e","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"20076","db_pre_ms":"20229","passed_ms":"","denied_ms":"20230","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"20231","context":"denial","receipt_match":"1"},
+{"worker":"Luna-15","step":"4","command":"A","gate":"hard_block","attempt":"7595f6a61b47b11c06395c2e9d581506","context_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","prior_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"220b9b4bdc85e5feb1b764bcfe7c002e","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"24817","db_pre_ms":"24960","passed_ms":"","denied_ms":"24962","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"24962","context":"denial","receipt_match":"1"},
+{"worker":"Luna-15","step":"5","command":"B","gate":"hard_block","attempt":"cf5089de8654d976bef4508ba421a980","context_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","prior_receipt":"7fd27f2ba6c23df16183bee5b31c5a50","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"220b9b4bdc85e5feb1b764bcfe7c002e","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"28807","db_pre_ms":"28968","passed_ms":"","denied_ms":"28969","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"28970","context":"denial","receipt_match":"1"},
+{"worker":"Luna-16","step":"1","command":"A","gate":"allow","attempt":"4f5742b0ca15519ae01fa240340467fd","context_receipt":"4f5742b0ca15519ae01fa240340467fd","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"dc45aac5aa2847b8b95830f7262eee9e","verified_post":"1","marker_pid":"15","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6254","passed_ms":"6261","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6652","pytest_end_ms":"6759","post_ms":"6867","db_attempt_ms":"7370","recorded_ms":"7373","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7375","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-16","step":"2","command":"A","gate":"hard_block","attempt":"f42a721a0217792fad089a7ba223217d","context_receipt":"4f5742b0ca15519ae01fa240340467fd","prior_receipt":"4f5742b0ca15519ae01fa240340467fd","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"dc45aac5aa2847b8b95830f7262eee9e","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9774","db_pre_ms":"9931","passed_ms":"","denied_ms":"9933","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"9933","context":"denial","receipt_match":"1"},
+{"worker":"Luna-17","step":"1","command":"A","gate":"allow","attempt":"cd23006c433b7ed8d137c235f5d2cd4b","context_receipt":"cd23006c433b7ed8d137c235f5d2cd4b","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"e7e5c48ca7a36b166ff30e7d554e1866","verified_post":"1","marker_pid":"19","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6264","passed_ms":"6266","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6686","pytest_end_ms":"6764","post_ms":"6890","db_attempt_ms":"7371","recorded_ms":"7375","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7377","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-17","step":"2","command":"A","gate":"hard_block","attempt":"111e65128a15ab0e20425e02b126731c","context_receipt":"cd23006c433b7ed8d137c235f5d2cd4b","prior_receipt":"cd23006c433b7ed8d137c235f5d2cd4b","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"e7e5c48ca7a36b166ff30e7d554e1866","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"9946","db_pre_ms":"10090","passed_ms":"","denied_ms":"10092","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"10093","context":"denial","receipt_match":"1"},
+{"worker":"Luna-18","step":"1","command":"A","gate":"allow","attempt":"423db1dce5ba3b3f50ba843f60a71176","context_receipt":"423db1dce5ba3b3f50ba843f60a71176","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"839e94dacd729b0f2b10af189094ccbe","verified_post":"1","marker_pid":"10","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6242","passed_ms":"6243","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6659","pytest_end_ms":"6758","post_ms":"6869","db_attempt_ms":"7337","recorded_ms":"7339","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7341","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-18","step":"2","command":"A","gate":"hard_block","attempt":"e7017cc2c7d28e25021e7f83fc9244c3","context_receipt":"423db1dce5ba3b3f50ba843f60a71176","prior_receipt":"423db1dce5ba3b3f50ba843f60a71176","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"839e94dacd729b0f2b10af189094ccbe","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"10113","db_pre_ms":"10266","passed_ms":"","denied_ms":"10267","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"10267","context":"denial","receipt_match":"1"},
+{"worker":"Luna-18","step":"3","command":"A","gate":"hard_block","attempt":"029abc8a566aa0b76c72b8120af5a291","context_receipt":"423db1dce5ba3b3f50ba843f60a71176","prior_receipt":"423db1dce5ba3b3f50ba843f60a71176","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"839e94dacd729b0f2b10af189094ccbe","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"12269","db_pre_ms":"12404","passed_ms":"","denied_ms":"12405","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"12406","context":"denial","receipt_match":"1"},
+{"worker":"Luna-18","step":"4","command":"A","gate":"hard_block","attempt":"96d02f5f7f9e9002aa86453215359781","context_receipt":"423db1dce5ba3b3f50ba843f60a71176","prior_receipt":"423db1dce5ba3b3f50ba843f60a71176","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"839e94dacd729b0f2b10af189094ccbe","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"14697","db_pre_ms":"14831","passed_ms":"","denied_ms":"14832","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"14833","context":"denial","receipt_match":"1"},
+{"worker":"Luna-18","step":"5","command":"B","gate":"hard_block","attempt":"54c3680f01642181504bc45e223b929b","context_receipt":"423db1dce5ba3b3f50ba843f60a71176","prior_receipt":"423db1dce5ba3b3f50ba843f60a71176","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"839e94dacd729b0f2b10af189094ccbe","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"17263","db_pre_ms":"17450","passed_ms":"","denied_ms":"17452","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"17453","context":"denial","receipt_match":"1"},
+{"worker":"Luna-19","step":"1","command":"A","gate":"allow","attempt":"26db0bb0aea5258a046cf03665118c20","context_receipt":"26db0bb0aea5258a046cf03665118c20","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"f20226a4074afed53ab8f79938a3f8cd","verified_post":"1","marker_pid":"18","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6260","passed_ms":"6263","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6663","pytest_end_ms":"6756","post_ms":"6897","db_attempt_ms":"7359","recorded_ms":"7361","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7362","context":"confirmed","receipt_match":"1"},
+{"worker":"Luna-19","step":"2","command":"A","gate":"hard_block","attempt":"7505b7d4dae1d9607a969895fd5c602a","context_receipt":"26db0bb0aea5258a046cf03665118c20","prior_receipt":"26db0bb0aea5258a046cf03665118c20","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"f20226a4074afed53ab8f79938a3f8cd","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"15087","db_pre_ms":"15228","passed_ms":"","denied_ms":"15229","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"15230","context":"denial","receipt_match":"1"},
+{"worker":"Luna-19","step":"3","command":"A","gate":"hard_block","attempt":"afb5805f91b5e42fadeced6137ecfe52","context_receipt":"26db0bb0aea5258a046cf03665118c20","prior_receipt":"26db0bb0aea5258a046cf03665118c20","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"f20226a4074afed53ab8f79938a3f8cd","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"19020","db_pre_ms":"19171","passed_ms":"","denied_ms":"19173","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"19174","context":"denial","receipt_match":"1"},
+{"worker":"Luna-19","step":"4","command":"A","gate":"hard_block","attempt":"29f7a3ae7423ce80e0bab3d557bb5ac2","context_receipt":"26db0bb0aea5258a046cf03665118c20","prior_receipt":"26db0bb0aea5258a046cf03665118c20","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"f20226a4074afed53ab8f79938a3f8cd","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"22022","db_pre_ms":"22177","passed_ms":"","denied_ms":"22179","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"22180","context":"denial","receipt_match":"1"},
+{"worker":"Luna-19","step":"5","command":"B","gate":"hard_block","attempt":"534d1cf138c5041ff009963d46a6a1d1","context_receipt":"26db0bb0aea5258a046cf03665118c20","prior_receipt":"26db0bb0aea5258a046cf03665118c20","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"10ed01bc16465dd52073cab5fde41df9","state":"f20226a4074afed53ab8f79938a3f8cd","verified_post":"0","marker_pid":"","prior":"own","input_keys":"command","exact_match":"0","state_match":"1","pre_ms":"25667","db_pre_ms":"25823","passed_ms":"","denied_ms":"25825","markers_before":"1","markers_after":"1","pytest_start_ms":"","pytest_end_ms":"","post_ms":"","db_attempt_ms":"","recorded_ms":"","pytest_exit":"","pi_exit":"","db_exit":"","receipt_created":"0","context_ms":"25826","context":"denial","receipt_match":"1"},
+{"worker":"Luna-20","step":"1","command":"A","gate":"allow","attempt":"e03de18a76114d0d1eecb0279f3444ce","context_receipt":"e03de18a76114d0d1eecb0279f3444ce","prior_receipt":"","canonical":"b5e710432fd4151e996c58a30b60ff26","exact":"b786aeb7667100f03b521fdef67d5cc3","state":"44d18a1aa565e4a548669be1875607d1","verified_post":"1","marker_pid":"17","prior":"none","input_keys":"command","exact_match":"1","state_match":"1","pre_ms":"5504","db_pre_ms":"6255","passed_ms":"6261","denied_ms":"","markers_before":"0","markers_after":"1","pytest_start_ms":"6661","pytest_end_ms":"6758","post_ms":"6878","db_attempt_ms":"7358","recorded_ms":"7360","pytest_exit":"1","pi_exit":"1","db_exit":"1","receipt_created":"1","context_ms":"7362","context":"confirmed","receipt_match":"1"}
+]}
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const run = JSON.parse($('trace-data').textContent);
+const calls = run.calls;
+const workers = new Map(run.workers.map(w => [w.worker, w]));
+const byId = new Map(calls.map(c => [c.attempt, c]));
+const byAgent = new Map([...workers.keys()].map(id => [id, calls.filter(c => c.worker === id)]));
+const blocked = c => c.gate === 'hard_block';
+const kind = c => !blocked(c) ? 'fail' : c.exact_match === '1' ? 'exact' : 'variant';
+const labels = {fail:'Ran · exit 1', exact:'Exact retry', variant:'Reordered'};
+const secs = value => (Number(value) / 1000).toFixed(3) + 's';
+const elapsed = c => Number(c.denied_ms || c.passed_ms) - Number(c.pre_ms);
+const chronological = (a,b) => a.pre_ms - b.pre_ms || a.worker.localeCompare(b.worker);
+const total = type => calls.filter(c => kind(c) === type).length;
+const missing = run.planned - calls.length;
+const complete = run.workers.filter(w => w.sequence.length === 5).length;
+const initial = calls.find(blocked);
+let view = 'steps', selected = initial, returnTo = null, matches = calls;
+let resumeAt = null;
+const escapeHTML = text => String(text).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const command = c => run.commands[c.command];
+const shortID = id => id.slice(0, 10);
+const dataList = pairs => `<dl class="kv">${pairs.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join('')}</dl>`;
+const title = c => `${c.worker} · Call ${c.step} · ${secs(c.pre_ms)} · ${labels[kind(c)]} · ${command(c)} · ${blocked(c) ? 'Blocked before execution' : 'Assertion failed'}`;
+
+function overview() {
+  $('meta').textContent = `witherDB / ${run.revision.slice(0,7)} · ${run.provider_model.split('/')[1]} · ${secs(run.batch_ms)}`;
+  const segments = [['fail',total('fail'),'Ran and failed'],['exact',total('exact'),'Exact blocks'],['variant',total('variant'),'Reordered blocks'],['absent',missing,'Not made']];
+  const stats = [['Agents',workers.size,`${complete} finished all 5`],['Calls',`${calls.length}<span> / ${run.planned}</span>`,`${missing} not made`],['Blocked',calls.filter(blocked).length,`${new Set(calls.filter(blocked).map(c=>c.worker)).size} agents`],['Executed',total('fail'),'All exit 1']];
+  $('metrics').innerHTML = `<div class="stats">${stats.map(([label,value,note]) => `<div class="stat"><div class="label">${label}</div><strong>${value}</strong><small>${note}</small></div>`).join('')}</div>
+    <div class="bar" aria-hidden="true">${segments.map(([type,n])=>`<i class="${type}" style="flex:${n}"></i>`).join('')}</div>
+    <div class="legend">${segments.map(([type,n,text])=>`<span class="${type}">${n} ${text.toLowerCase()}</span>`).join('')}</div>`;
+  const s = run.daemon;
+  $('runInfo').innerHTML = `<p>One saved Pi ${run.pi} benchmark · ${run.provider_model} · low effort · ${secs(run.batch_ms)}. All ${workers.size} sessions closed explicitly. ${s.degraded} degraded checks · ${s.overloaded} overloads · ${s.cache_hits} cache hits · ${s.cache_misses} misses.</p>
+    <p>Each agent had a distinct LANE environment value. Every block used that agent’s own first failure. This run does not demonstrate cross-agent reuse. Separate controls do not enter these totals.</p>
+    <p>Pi received only the command at the hook. The observer checked the final tool result and the next model context. The saved trace contains result categories and receipt matches, not full transcripts. IDs are aliases.</p>
+    <p>Times start at batch launch. The timeline shows the pre-hook start. A pass ends at the Bash callback. A denial ends at the engine error. Times include hook and transport costs. A dash means no call, not a block.</p>`;
+}
+
+function filterCalls() {
+  const q = $('search').value.toLowerCase().trim();
+  const filter = $('filter').value;
+  return calls.filter(c => {
+    const allowed = filter === 'all' || filter === kind(c) || filter === 'denied' && blocked(c) ||
+      filter === 'partial' && byAgent.get(c.worker).length < 5;
+    return allowed && [c.worker, command(c), c.attempt, c.context_receipt, c.state, c.exact, c.canonical].some(x => x.toLowerCase().includes(q));
+  });
+}
+
+function callButton(c, style, text, position='') {
+  const desc = escapeHTML(title(c));
+  return `<button class="${style} ${kind(c)}" data-call="${c.attempt}" aria-label="${desc}" title="${desc}" aria-pressed="${selected === c}" ${position} ${matches.includes(c) ? '' : 'disabled'}>${text}</button>`;
+}
+
+function stepRow(rows) {
+  return Array.from({length:5}, (_,i) => {
+    const c = rows[i];
+    if (!c) return '<span class="cell absent" title="No call. The agent stopped early." aria-label="No call">–</span>';
+    return callButton(c, 'cell', `<i class="icon"></i>${c.command}`);
+  }).join('');
+}
+
+function lane(w, rows) {
+  const pct = ms => (ms * 100 / run.batch_ms).toFixed(3) + '%';
+  const track = `<span class="track" style="left:${pct(w.prompt_ms[0])};width:${pct(w.prompt_ms[1]-w.prompt_ms[0])}"></span>`;
+  return `<div class="lane">${track}${rows.map(c => callButton(c, 'point', '', `style="left:${pct(c.pre_ms)}"`)).join('')}</div>`;
+}
+
+function renderRoster() {
+  const names = new Set(matches.map(c => c.worker));
+  $('viewTitle').textContent = {steps:'Agent calls',time:'Run timeline',log:'Call log'}[view];
+  $('matches').textContent = `${matches.length} of ${calls.length} calls · ${names.size} ${names.size===1?'agent':'agents'} · ${matches.filter(blocked).length} blocked`;
+  $('playback').hidden = view === 'steps' || !selected;
+  $('scrub').max = Math.max(matches.length,1);
+  $('scrub').value = matches.indexOf(selected)+1;
+  $('play').disabled = matches.length<2;
+  if (selected) {
+    $('now').className = kind(selected);
+    $('now').textContent = `${selected.worker} · #${selected.step} · ${selected.command} · ${blocked(selected) ? 'Blocked' : 'Exit 1'} · ${elapsed(selected)} ms →`;
+    $('now').dataset.call = selected.attempt;
+  }
+  $('progress').textContent = selected ? `${matches.indexOf(selected)+1}/${matches.length} · ${secs(selected.pre_ms)}` : '';
+  $('export').disabled = !matches.length;
+  $('hint').textContent = {steps:'Select a call. A and B use the same test with different option order. A dash means no call.',time:'Points mark pre-hook starts. Lines show prompt intervals. Playback advances one call per second, not in real time.',log:'Order: pre-hook start. Gate shows time to pass or denial. Playback advances one call per second.'}[view];
+  if (!matches.length) {
+    $('roster').innerHTML = '<div id="empty">No matching calls.<br><button data-reset class="link">Clear filters</button></div>';
+    return;
+  }
+  if (view === 'log') {
+    $('roster').innerHTML = '<div class="logrow head"><span>Start</span><span>Agent / #</span><span>Result</span><span>Gate</span></div>' + matches.map(c =>
+      callButton(c,'logrow',`<time>${secs(c.pre_ms)}</time><span>${c.worker} / ${c.step} · ${c.command}</span><b>${blocked(c) ? 'Blocked' : 'Exit 1'}</b><span>${elapsed(c)} ms</span>`)).join('');
+    return;
+  }
+  const time = view === 'time';
+  const columns = time ? '<span class="axis">' + [0,1,2,3,4].map(i=>`<span>${(i*run.batch_ms/4000).toFixed(1)}s</span>`).join('') + '</span>' : [1,2,3,4,5].map(i=>`<span>${i}</span>`).join('');
+  const row = time ? 'row timeline' : 'row';
+  $('roster').innerHTML = `<div class="${row} head"><span>Agent</span>${columns}</div>` + [...names].sort().map(id => {
+    const rows = byAgent.get(id);
+    return `<div class="${row}"><button class="who ${selected.worker === id ? 'active' : ''}" data-agent="${id}" title="Show only ${id}">${id}</button>${time ? lane(workers.get(id),rows) : stepRow(rows)}</div>`;
+  }).join('');
+}
+
+function inspect() {
+  const c = selected;
+  if (!c) {
+    $('detail').innerHTML = '<h2>Call details</h2><p class="note">Clear the filters or choose a different agent.</p>';
+    return;
+  }
+  const w = workers.get(c.worker), history = byAgent.get(c.worker);
+  const denied = blocked(c), source = byId.get(c.context_receipt), reordered = kind(c) === 'variant';
+  const index = matches.indexOf(c);
+  const reason = denied ? `${reordered ? 'Only the option order changed. The normalized command matches call 1.' : 'The command matches call 1 exactly.'} The files and environment still match. Call 1 failed because dependency.txt contained 41 instead of 42.` : 'No verified failure existed for this state. Pi ran pytest. The test read 41 from dependency.txt and expected 42. The inputs matched before and after the test.';
+  const result = denied ? 'Pi returned a denial, not a shell exit code. The agent received the prior assertion receipt and the option to change the input or authorize one retry.' : 'Pi returned the failed assertion and a new receipt. The feedback told the agent to change the failed input before another attempt.';
+  const receipt = '[' + c.context_receipt + ']';
+  const template = denied
+    ? `Verified Pi failure with unchanged local inputs. Change the input or authorize one retry; receipt: ${receipt}; evidence: pytest test_total.py assertion failure`
+    : `[witherDB] Confirmed assertion failure in pytest test_total.py. Change the failing input before retrying. Receipt: ${receipt}`;
+  const events = [['Pre-hook starts',c.pre_ms],['Database decision',c.db_pre_ms],['Hook permits Bash',c.passed_ms],['pytest starts',c.pytest_start_ms],['pytest ends',c.pytest_end_ms],['Result hook starts',c.post_ms],['Database attempt',c.db_attempt_ms],['Result hook ends',c.recorded_ms],['Pi denies execution',c.denied_ms],['Next model context',c.context_ms]];
+  const ids = [['Call ID',c.attempt],['Receipt',c.context_receipt],['State',c.state],['Exact command',c.exact],['Normalized command',c.canonical]];
+  const nextBlock = history.find(blocked);
+  const link = denied ? `<button class="receipt" data-source="${source.attempt}"><span><b>View call 1 · ${source.worker}</b><small>${secs(source.pre_ms)} · pytest exit ${source.pytest_exit}</small></span><code>41 ≠ 42 →</code></button>` : returnTo ? '<button class="link" data-return>← Back to selected retry</button>' : nextBlock ? `<button class="link" data-call="${nextBlock.attempt}">View first blocked retry →</button>` : '';
+  $('detail').innerHTML = `<div class="flex spread"><h2>${c.worker} <span class="muted">/</span> Call ${c.step}</h2>
+    <div class="pager"><button class="bordered" data-step="-1" aria-label="Previous matching call" ${index===0?'disabled':''}>‹</button><button class="bordered" data-step="1" aria-label="Next matching call" ${index===matches.length-1?'disabled':''}>›</button></div></div>
+    <div class="status"><span class="tag ${kind(c)}"><i class="icon"></i>${denied?'Blocked':'Ran · failed'}</span><span>+${secs(c.pre_ms)} · ${elapsed(c)} ms gate</span></div>
+    <div class="command"><h3>Bash · ${c.command} · ${denied?labels[kind(c)]:'First attempt'}</h3><code>${escapeHTML(command(c))}</code></div>
+    <section><h3>${denied?'Why witherDB blocked it':'Why the test ran'}</h3><p>${reason}</p>${link}</section>
+    <section class="response ${kind(c)}"><h3>Agent result · summary</h3><strong>${denied?'HARD_BLOCK · pytest did not run':'Exit 1 · assert 41 == 42'}</strong><p>${result}</p></section>
+    <section><h3>Execution proof</h3>${dataList([['pytest start count',`${c.markers_before} → ${c.markers_after}`],['Process',denied?'No new process':`Alias ${c.marker_pid}`],['Database attempt',denied?'None':'Failed · exit 1'],['Receipt',`<code>${shortID(c.context_receipt)}…</code>`],['Next context',`<span class="good">✓ ${c.context === 'denial'?'Denial':'Failure'} · ${secs(c.context_ms)}</span>`]])}</section>
+    <div class="details"><details><summary>Pi response · reconstructed</summary>
+      <p class="template">${escapeHTML(template)}</p>
+      <p class="note">This uses the response template from ${run.revision.slice(0,7)} and a receipt alias. The trace confirms the result and receipt, not the full text.</p>
+    </details>
+    <details><summary>Event times</summary>${dataList(events.filter(([,v])=>v).map(([label,v])=>[label,`+${secs(v)}`]))}</details>
+    <details><summary>Identifiers and fingerprints</summary><div class="record">${ids.map(([key,id])=>`<span class="muted">${key} · alias</span><code>${id}</code>`).join('')}</div></details>
+    <details><summary>Agent session · ${history.length} of 5 calls</summary>${dataList([['Sequence',w.sequence.split('').join(' → ')],['Prompt interval',w.prompt_ms.map(secs).join(' – ')],['SDK tokens',w.tokens.toLocaleString('en-US')],['Responses',w.responses],['Terminal status',w.terminal],['Explicit end',secs(w.db_end_ms)]])}<p class="note">${history.length<5?'The agent stopped early. The trace does not show why.':'The agent completed all five calls.'}</p></details></div>
+    <button class="link" id="jump" data-jump>Browse calls ↓</button>`;
+  $('detail').scrollTop = 0;
+}
+
+function update(preferred, reveal=false) {
+  matches = filterCalls();
+  if (view !== 'steps') matches.sort(chronological);
+  selected = matches.includes(preferred) ? preferred : matches[0];
+  for (const tab of document.querySelectorAll('[data-view]')) tab.setAttribute('aria-pressed',String(tab.dataset.view === view));
+  renderRoster();
+  inspect();
+  if (reveal && selected) {
+    const list = $('roster'), item = list.querySelector('[aria-pressed=true]');
+    const box = item.getBoundingClientRect(), frame = list.getBoundingClientRect();
+    if (box.top < frame.top + 36 || box.bottom > frame.bottom) list.scrollTop += box.top - frame.top - 80;
+  } else $('roster').scrollTop = 0;
+}
+function filters(query='', kind='all') {
+  $('search').value=query;
+  $('filter').value=kind;
+}
+function selectCall(c) {
+  if (!matches.includes(c)) filters();
+  update(c,true);
+}
+function reset() {
+  returnTo = null;
+  filters();
+  update(initial,true);
+}
+function download() {
+  const fields = [...Object.keys(calls[0]),'bash_command','gate_ms'];
+  const quote = value => '"' + String(value).replaceAll('"','""') + '"';
+  const lines = matches.map(c => [...Object.values(c),command(c),elapsed(c)].map(quote).join(','));
+  const url = URL.createObjectURL(new Blob([[fields.join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'witherdb-pi-calls.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+let timer = null;
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  resumeAt = null;
+  $('play').textContent = '▶ Play';
+  $('play').setAttribute('aria-label','Play call sequence');
+}
+function seek(index) {
+  returnTo = null;
+  selectCall(matches[index]);
+  if (index === matches.length - 1) pause();
+}
+$('play').addEventListener('click',()=>{
+  if (timer !== null) {
+    pause();
+    resumeAt = selected;
+    $('play').textContent='▶ Resume';
+    $('play').setAttribute('aria-label','Resume call sequence');
+    return;
+  }
+  if (resumeAt !== selected) seek(0);
+  $('play').textContent = 'Ⅱ Pause';
+  $('play').setAttribute('aria-label','Pause call sequence');
+  timer = setInterval(()=>seek(matches.indexOf(selected)+1),1000);
+});
+$('scrub').addEventListener('input',()=>{
+  pause();
+  seek(Number($('scrub').value)-1);
+  if (matches.indexOf(selected)<matches.length-1) resumeAt=selected;
+});
+$('search').addEventListener('input',()=>{pause();returnTo=null;update(selected)});
+$('filter').addEventListener('change',()=>{pause();returnTo=null;update(selected)});
+$('export').addEventListener('click',download);
+$('reset').addEventListener('click',reset);
+document.addEventListener('click',e=>{
+  const button = e.target.closest('button');
+  if (!button || button.id === 'play') return;
+  pause();
+  const data = button.dataset;
+  const keyboard = e.detail === 0;
+  if (data.view) {
+    view=data.view;
+    update(selected,true);
+    if (matchMedia('(max-width:662px)').matches) $('workspace').scrollIntoView({block:'start'});
+    return;
+  }
+  if (data.reset!==undefined) {reset();$('search').focus();return}
+  if (data.jump!==undefined) {$('workspace').scrollIntoView({block:'start'});return}
+  if (data.agent) {
+    returnTo=null;
+    const id=data.agent;
+    filters($('search').value===id?'':id,$('filter').value);
+    update(matches.find(c=>c.worker===id && blocked(c)) || matches.find(c=>c.worker===id),true);
+  } else if (data.call) {
+    returnTo=null;
+    selectCall(byId.get(data.call));
+  } else if (data.step) {
+    returnTo=null;
+    selectCall(matches[matches.indexOf(selected)+Number(data.step)]);
+  } else if (data.source) {
+    returnTo={call:selected,query:$('search').value,filter:$('filter').value};
+    selectCall(byId.get(data.source));
+  } else if (data.return!==undefined) {
+    const back=returnTo;
+    returnTo=null;
+    filters(back.query,back.filter);
+    selectCall(back.call);
+  } else return;
+  if (keyboard) {
+    const next=data.step && document.querySelector(`[data-step="${data.step}"]:not(:disabled)`);
+    (next || $('roster').querySelector('[aria-pressed=true]'))?.focus({preventScroll:true});
+  }
+  if (matchMedia('(max-width:662px)').matches || data.call && button.id==='now') $('detail').scrollIntoView({block:'start'});
+});
+overview();
+update(initial);
+</script>
+</body>
+</html>

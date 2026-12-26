@@ -2,7 +2,7 @@
 
 witherDB is a PostgreSQL-backed memory and dead-end prevention service for AI coding agents.
 
-[Pi retry test: 20 Luna agents](docs/reports/pi-luna-20-f7f6ade/README.md) · [Pi scope and setup](integrations/HOSTS.md#native-pi-1100-retry-checks-schema-16)
+[Pi trace dashboard](docs/reports/pi-luna-20-f7f6ade/dashboard.html) · [Pi retry test: 20 Luna agents](docs/reports/pi-luna-20-f7f6ade/README.md) · [Pi scope and setup](integrations/HOSTS.md#native-pi-1100-retry-checks-schema-16)
 
 ## Architecture
 

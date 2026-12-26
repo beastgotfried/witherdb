@@ -155,9 +155,23 @@ def check_controls():
     assert [(w["confirmed"], w["denied"], w["markers"]) for w in shared["waves"]] == [(1, 19, [1]), (0, 20, [1])]
 
 
+def check_dashboard():
+    page = (ROOT / "dashboard.html").read_text(encoding="utf-8")
+    tag = '<script id="trace-data" type="application/json">'
+    assert page.count(tag) == 1, "Missing or duplicate dashboard data"
+    data = json.loads(page.split(tag)[1].split("</script>")[0])
+    run = load(ROOT / "luna.json")
+    for key in ("commands", "batch_ms", "revision", "provider_model", "pi", "planned", "daemon"):
+        assert data[key] == run[key], key
+    assert data["workers"] == run["workers"]
+    assert data["calls"] == ledger(ROOT), "Dashboard calls do not match attempts.csv"
+    assert len({c["worker"] for c in data["calls"] if c["gate"] == "hard_block"}) == 17
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to enable evidence checks.")
     check_live()
     check_controls()
+    check_dashboard()
     print("20 live sessions: 20 executions, 41 exact and 11 reordered retries blocked. 28 unmade calls excluded.")
