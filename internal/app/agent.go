@@ -226,7 +226,7 @@ func commandType(tool, action string) string {
 	return "shell"
 }
 
-func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks.Response, error) {
+func (a AgentEvent) toolRequest(p Project) Request {
 	e := a.Event
 	if a.Phase == "failure" {
 		e.Failed = true
@@ -242,6 +242,13 @@ func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks
 	if e.ToolID != "" {
 		q.EventID = a.attemptID(p)
 	}
+	q.succeeded = a.Host == "pi" && e.Succeeded && !e.Failed
+	return q
+}
+
+func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks.Response, error) {
+	e := a.Event
+	q := a.toolRequest(p)
 	for _, path := range e.Files {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(p.Root, p.Dir, path)
@@ -253,11 +260,8 @@ func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks
 		}
 		q.Files = append(q.Files, rel)
 	}
-	if a.Host == "pi" {
-		q.succeeded = e.Succeeded && !e.Failed
-		if e.ToolName == "bash" {
-			return s.piTool(ctx, p, a, q)
-		}
+	if a.Host == "pi" && e.ToolName == "bash" {
+		return s.piTool(ctx, p, a, q)
 	}
 	if a.Phase == "pre" {
 		return s.check(ctx, p, q)

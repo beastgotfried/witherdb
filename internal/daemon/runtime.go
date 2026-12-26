@@ -19,7 +19,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/postgres"
 )
 
-func attach(parent context.Context, api *httpapi.API, raw string) func() {
+func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 	db, err := postgres.Pool(raw)
 	if err != nil {
 		return func() {}
@@ -33,6 +33,23 @@ func attach(parent context.Context, api *httpapi.API, raw string) func() {
 		default:
 		}
 	})
+	replayed := make(chan struct{})
+	go func() {
+		defer close(replayed)
+		tick := time.NewTicker(2 * time.Second)
+		defer tick.Stop()
+		for {
+			job, cancel := context.WithTimeout(ctx, time.Second)
+			n, err := service.DrainPi(job, dir)
+			cancel()
+			api.ReplayStats(n, err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -90,7 +107,7 @@ func attach(parent context.Context, api *httpapi.API, raw string) func() {
 			}
 		}
 	}()
-	return func() { stop(); <-done; _ = db.Close() }
+	return func() { stop(); <-done; <-replayed; _ = db.Close() }
 }
 
 func Send(ctx context.Context, dir string, input app.AgentEvent) (hooks.Response, error) {

@@ -41,6 +41,15 @@ func hook(args []string, in io.Reader, out io.Writer) error {
 					event.Environment = piscope.Environment(e.Action)
 				}
 				decision = sendHook(event)
+				if decision.Degraded && host == "pi" && (phase == "post" || phase == "failure") {
+					ctx, cancel := context.WithTimeout(context.Background(), 450*time.Millisecond)
+					if err := app.QueuePi(ctx, dir, event); err != nil {
+						decision.Reason = "GATE_UNAVAILABLE; Pi observation queue error"
+					} else {
+						decision.Reason = "GATE_UNAVAILABLE; Pi observation queued"
+					}
+					cancel()
+				}
 				if host != "pi" {
 					saveLease(dir, event, decision)
 				}

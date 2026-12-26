@@ -502,13 +502,15 @@ Implemented now:
 - Session-scoped MCP operations, branch isolation, one-time overrides, branch merges, and conflict reporting.
 - Content-addressed Go AST indexing, scoped BM25 retrieval, bounded LRU caches, retention cleanup, and benchmark drivers.
 - Fail-open degraded behavior for unavailable databases, malformed responses, overload, and timeout.
+- [Native Pi checks](../integrations/HOSTS.md#native-pi-1100-retry-checks-schema-16) for a bounded set of local pytest assertions.
+- Durable replay of Pi tool results. The daemon keeps replay separate from verified gate evidence.
 
 Not implemented:
 
 1. Web control plane.
 2. Live enforcement tests against each external host release.
 3. A trusted reviewer authentication service. The CLI reject operation therefore requires a future trusted caller and is not an agent-facing capability.
-4. A durable local spool for events during PostgreSQL outages. The host continues, but unavailable events are not replayed.
+4. Outage replay for other hosts or for session lifecycle events.
 5. Production throughput guarantees. Local load exercises report observed overload and correctness results only.
 
 ## 16. Architecture invariants

@@ -41,6 +41,8 @@ var (
 type Record struct {
 	ProjectID, WorktreeID, Branch, EventID, Fingerprint, Kind, Tool, Summary, Evidence string
 	Failed                                                                             bool
+	Exact                                                                              string `json:",omitempty"`
+	Succeeded                                                                          bool   `json:",omitempty"`
 	ExitCode                                                                           *int
 	OccurredAt                                                                         time.Time
 }
@@ -57,6 +59,9 @@ func normalize(r Record) (Record, error) {
 	switch r.Tool {
 	case "test", "build", "lint", "shell", "other":
 	default:
+		return Record{}, ErrInvalid
+	}
+	if r.Exact != "" && !hex64.MatchString(r.Exact) || r.Succeeded && r.Failed || r.ExitCode != nil && (r.Failed && *r.ExitCode == 0 || r.Succeeded && *r.ExitCode != 0) {
 		return Record{}, ErrInvalid
 	}
 	if r.ExitCode != nil && (*r.ExitCode < -1 || *r.ExitCode > 255) {
@@ -103,8 +108,13 @@ func Enqueue(ctx context.Context, dir string, r Record) error {
 	path := filepath.Join(root, r.EventID+".json")
 	old, err := readPrivate(path, MaxRecordBytes)
 	if err == nil {
-		if bytes.Equal(old, data) {
-			return scanErr
+		var prior Record
+		if decode(old, r.EventID+".json", &prior) == nil {
+			prior.OccurredAt = r.OccurredAt
+			comparable, _ := json.Marshal(prior)
+			if bytes.Equal(comparable, data) {
+				return scanErr
+			}
 		}
 		return ErrConflict
 	}

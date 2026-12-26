@@ -47,6 +47,22 @@ func fingerprint(p Project, q Request) (string, error) {
 	return gate.Fingerprint(q.Kind, p.Dir, q.Action), nil
 }
 
+func toolOutcome(code *int, failed, succeeded bool) string {
+	if code != nil {
+		if *code == 0 {
+			return "succeeded"
+		}
+		return "failed"
+	}
+	if failed {
+		return "failed"
+	}
+	if succeeded {
+		return "succeeded"
+	}
+	return "unknown"
+}
+
 func (s *Service) record(ctx context.Context, p Project, q Request, rejected bool) (Recorded, error) {
 	fp, err := fingerprint(p, q)
 	if err != nil {
@@ -58,17 +74,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 	if len(q.EventID) > 256 || strings.TrimSpace(q.EventID) == "" || gate.Redact(q.EventID, 256) != q.EventID {
 		return Recorded{}, errors.New("invalid event ID")
 	}
-	result := "unknown"
-	if q.ExitCode != nil {
-		result = "succeeded"
-		if *q.ExitCode != 0 {
-			result = "failed"
-		}
-	} else if q.Failed {
-		result = "failed"
-	} else if q.succeeded {
-		result = "succeeded"
-	}
+	result := toolOutcome(q.ExitCode, q.Failed, q.succeeded)
 	if rejected {
 		if strings.TrimSpace(q.Evidence) == "" {
 			return Recorded{}, errors.New("review evidence is required")
@@ -168,6 +174,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 	if q.pi != nil {
 		summary = q.pi.plan.Summary
 		payload["summary"] = summary
+		payload["exact_fp"] = q.pi.exact
 		payload["failure_class"] = q.pi.class
 		payload["state_fp"] = q.pi.state
 		payload["paired"] = paired

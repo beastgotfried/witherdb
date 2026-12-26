@@ -61,6 +61,23 @@ Timeouts, overload, malformed replies, and database errors return a degraded all
 On timeout, overload, malformed output, or daemon failure, let the host apply its normal permissions. Never grant extra permissions.
 Report degraded checks separately from successful checks. Do not send secrets, full output, or transcripts.
 
+## Pi observations during an outage
+
+On a degraded post or failure, the Pi hook queues a normalized observation in the private runtime directory.
+It stores hashed identities, typed status and bounded diagnostic labels. It does not store raw commands, tool output or session IDs.
+The queue accepts up to 256 records of at most 4 KiB each. An unsafe or full queue reports an error without a veto.
+Use a separate runtime directory for each database.
+
+The daemon tries up to 16 records at startup and every two seconds. Each batch has a one-second deadline.
+A database error leaves the record in the queue. A successful transaction permits removal.
+The event ID prevents duplicate attempts after an interrupted acknowledgement. Conflicts remain pending.
+If no run branch exists, replay uses a separate `offline-run-…` branch in the registered project.
+The event payload includes `observed_at` and `replayed: true`. Replay never creates a shared verdict or changes current memory.
+Use `daemon stats` to check `pi_replayed` and `pi_replay_errors`. These count removals and batches with errors.
+Queue recovery requires the private runtime directory. The hook cannot preserve an event if Pi cannot start the hook process.
+
+## Host support
+
 The integration targets are Claude Code, Codex CLI, Cursor, Gemini CLI, Devin, OpenCode, Pi, and Windsurf.
 See [native host checks](HOSTS.md#native-host-checks-at-e9f37d1) for actual Pi, Claude Code, and Codex results.
 Installer and codec tests alone do not prove enforcement.

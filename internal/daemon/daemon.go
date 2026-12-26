@@ -414,7 +414,7 @@ func Run(ctx context.Context, dir string) error {
 	}
 	record := instance{Address: listener.Addr().String(), Secret: hex.EncodeToString(secret)}
 	api := httpapi.NewDaemonAPI(record.Secret)
-	closeRuntime := attach(ctx, api, os.Getenv("WITHERDB_DATABASE_URL"))
+	closeRuntime := attach(ctx, api, os.Getenv("WITHERDB_DATABASE_URL"), dir)
 	defer closeRuntime()
 	stop := make(chan struct{}, 1)
 	mux := http.NewServeMux()

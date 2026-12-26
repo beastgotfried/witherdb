@@ -40,17 +40,19 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 type API struct {
-	token    string
-	work     chan struct{}
-	leases   leaseRegistry
-	runs     [256]sync.Mutex
-	observed atomic.Uint64
-	degraded atomic.Uint64
-	overload atomic.Uint64
-	denied   atomic.Uint64
-	warnings atomic.Uint64
-	service  *app.Service
-	refresh  func(app.Project)
+	token        string
+	work         chan struct{}
+	leases       leaseRegistry
+	runs         [256]sync.Mutex
+	observed     atomic.Uint64
+	degraded     atomic.Uint64
+	overload     atomic.Uint64
+	denied       atomic.Uint64
+	warnings     atomic.Uint64
+	replayed     atomic.Uint64
+	replayErrors atomic.Uint64
+	service      *app.Service
+	refresh      func(app.Project)
 }
 
 func NewDaemonAPI(token string) *API {
@@ -93,17 +95,26 @@ func (a *API) registerHooks(mux *http.ServeMux) {
 }
 
 type Stats struct {
-	LiveLeases  int    `json:"live_leases"`
-	Observed    uint64 `json:"observed"`
-	Degraded    uint64 `json:"degraded"`
-	Overload    uint64 `json:"overloaded"`
-	Denied      uint64 `json:"hard_blocks"`
-	Warnings    uint64 `json:"soft_warnings"`
-	CacheHits   uint64 `json:"cache_hits"`
-	CacheMisses uint64 `json:"cache_misses"`
-	PoolBusy    int    `json:"pool_in_use"`
-	PoolWaits   int64  `json:"pool_waits"`
-	PiWaits     uint64 `json:"pi_waits"`
+	LiveLeases     int    `json:"live_leases"`
+	Observed       uint64 `json:"observed"`
+	Degraded       uint64 `json:"degraded"`
+	Overload       uint64 `json:"overloaded"`
+	Denied         uint64 `json:"hard_blocks"`
+	Warnings       uint64 `json:"soft_warnings"`
+	CacheHits      uint64 `json:"cache_hits"`
+	CacheMisses    uint64 `json:"cache_misses"`
+	PoolBusy       int    `json:"pool_in_use"`
+	PoolWaits      int64  `json:"pool_waits"`
+	PiWaits        uint64 `json:"pi_waits"`
+	PiReplayed     uint64 `json:"pi_replayed"`
+	PiReplayErrors uint64 `json:"pi_replay_errors"`
+}
+
+func (a *API) ReplayStats(n int, err error) {
+	a.replayed.Add(uint64(n))
+	if err != nil {
+		a.replayErrors.Add(1)
+	}
 }
 
 func (a *API) Stats() Stats {
@@ -111,6 +122,7 @@ func (a *API) Stats() Stats {
 	if a.service != nil {
 		v.CacheHits, v.CacheMisses = a.service.CacheStats()
 		v.PiWaits = a.service.PiWaits()
+		v.PiReplayed, v.PiReplayErrors = a.replayed.Load(), a.replayErrors.Load()
 		db := a.service.DB.Stats()
 		v.PoolBusy = db.InUse
 		v.PoolWaits = db.WaitCount

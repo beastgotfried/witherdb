@@ -136,6 +136,30 @@ func TestCompiledHooksAndExec(t *testing.T) {
 		t.Fatal("malformed request denied")
 	}
 	call("end", "", nil)
+	invoke(0, "", "daemon", "stop")
+	offline, _ := json.Marshal(map[string]any{"session_id": "queue", "cwd": project, "toolName": "bash", "toolCallId": "one", "input": map[string]string{"command": "make test"}, "isError": true, "structuredContent": map[string]int{"exit_code": 1}})
+	for i := 0; i < 2; i++ {
+		reply := invoke(0, string(offline), "hook", "pi", "failure")
+		if !strings.Contains(reply, "observation queued") || strings.Contains(reply, "block") {
+			t.Fatal(reply)
+		}
+	}
+	invoke(0, "", "daemon", "start")
+	deadline := time.Now().Add(8 * time.Second)
+	for {
+		stats = invoke(0, "", "daemon", "stats")
+		if strings.Contains(stats, `"pi_replayed":1`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("missing replay", stats)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	var recovered int
+	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+".event_log WHERE host='pi' AND event_type='tool_result' AND payload->>'replayed'='true'").Scan(&recovered); err != nil || recovered != 1 {
+		t.Fatal(recovered, err)
+	}
 	if runtime.GOOS == "windows" {
 		return
 	}
