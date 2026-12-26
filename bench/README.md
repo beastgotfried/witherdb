@@ -6,6 +6,12 @@ Run them from a checkout. Keep generated runtimes, task copies, and results outs
 this repository. Both drivers finish after finite configured work; neither runs a
 background monitoring loop.
 
+## Harbor: React Lead Form
+
+The [React adapter](https://github.com/beastgotfried/harbor/tree/7edd050918e5bde28b1eafa716f69bebe59f3457/adapters/witherdb_react) requires an offline compiler veto and a separate verifier check before paid inference.
+It uses one group of 20 writers with a combined eight-CPU quota.
+See the [trial results and evidence](../docs/reports/harbor-react-lead-form-eaebe72/README.md) for the control and live counts.
+
 ## Harbor: one concurrent M008 swarm
 
 Use the [fork adapter](https://github.com/beastgotfried/harbor/tree/4b04cf52c2e7b83b3bdfa4ab18303d50134edd6f/adapters/witherdb_m008) for the protected go-zero trial.

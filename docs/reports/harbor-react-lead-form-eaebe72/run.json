@@ -1,0 +1,2096 @@
+{
+  "witherdb": "eaebe7222d0e14971fd1f48d1812ff5fb0acf7f9",
+  "harbor": "7edd050918e5bde28b1eafa716f69bebe59f3457",
+  "pi": "1.10.0",
+  "node": "20.20.2",
+  "benchmark": "Terminal-Bench 4.1.0",
+  "task": "react-lead-form 2.3.0",
+  "revision": 5,
+  "started_at": "2026-12-26T18:45:10.549908Z",
+  "finished_at": "2026-12-26T19:22:18.902726Z",
+  "swarm_ms": 2027899,
+  "release_utc": "2026-12-26T18:45:29.971000+00:00",
+  "image": "sha256:df7f7d6faa482b2988767cfaa82a101ffbd7602ae33ee7a2ce505d46bb5362e0",
+  "verifier_image": "sha256:22e73330a28cedde1da0a308b1003b0e922f1a51fa62ab27fb1d2d492cd894d1",
+  "writer_cpus": [
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4
+  ],
+  "cpuset": "0-7",
+  "writer_memory_mib": 1024,
+  "checksums": {
+    "react-lead-form/instruction.md": "a641eb2dc96bcc40e3465d93367329dcd069c6a66b0768c5b12c85e569afb461",
+    "limits.json": "286a29880f975a0d730db81ee3e010acfb20d12c4ebebcb6c15269ca2e0b3719",
+    "lanes.json": "fbc5bd1739ad25a256e27efb934a8b4ac95cfcd0267395197b2883de7121cd60",
+    "events.json": "beb7a70410e977691070a7eeed72f10174d6807f26cf53bebb40a456d0f31d0a",
+    "sessions.json": "3c7bc04e163d4c04a76095ca2f3736a41e916ac52e81f6ecae39f6f2bfdbf342",
+    "votes.json": "ed6a4419e97a18a92efd7099770dc118ab1565e110a81a42feed05861c3ddb4b",
+    "history.json": "61b8bae55e7590cee22d861c2955d52a052034327b132bd26184bed268514924",
+    "submitted.json": "f8c8e26a85539ce6c84986a1e7f59dc1159957156d3eeabce05a7e44dca55ea3",
+    "received.json": "f8c8e26a85539ce6c84986a1e7f59dc1159957156d3eeabce05a7e44dca55ea3",
+    "verifier/ctrf.json": "bb5cdc2f12128bc41c6fe1a0244d8a25c30ad951f705a77f83731c03cab33ed4",
+    "verifier/reward.txt": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "metrics.json": "bcfa2f3699a7a2b65d46bd8e3b532270975397d17d08c4775f92462e3dbb6129",
+    "trials/react-666cc8467089/result.json": "be3307e0e6d7ddd23f86f83d72634595b9f9e1096cea199905e180e5bbcca83e"
+  },
+  "model": "parsewave/gpt-6.1-sol",
+  "usage": {
+    "input": 1596085,
+    "output": 746873,
+    "cacheRead": 22841477,
+    "cacheWrite": 0
+  },
+  "workers": [
+    {
+      "agent": "s00",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3474,
+      "implement_end_ms": 811390,
+      "errors": [],
+      "responses": 37,
+      "tokens": {
+        "input": 71953,
+        "output": 27711,
+        "cacheRead": 872661,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.5082821,
+      "tools": {
+        "bash": 16,
+        "write": 11,
+        "edit": 8
+      },
+      "calls": 35,
+      "exit_counts": {
+        "0": 12,
+        "1": 1,
+        "2": 3
+      },
+      "shell_starts": 16,
+      "timeouts": 0,
+      "tool_errors": 4,
+      "confirmed": 0,
+      "receipts_shown": 3,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 3,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 3
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 19,
+      "pre": 35,
+      "post": 35,
+      "decisions": {
+        "allow": 35
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 10,
+        "shell sequence with TypeScript": 5,
+        "npm test script": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 23,
+      "diff_sha256": "54f662165dac34eaa36d5f13bfa06063d07aff7feb07894add2aac7ea45e7cd1",
+      "votes": 1,
+      "vote": "s02",
+      "review_tools": 0,
+      "options": [
+        "s01",
+        "s02",
+        "s03"
+      ]
+    },
+    {
+      "agent": "s01",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 4199,
+      "implement_end_ms": 1254448,
+      "errors": [],
+      "responses": 23,
+      "tokens": {
+        "input": 91997,
+        "output": 45753,
+        "cacheRead": 689347,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.7104586999999999,
+      "tools": {
+        "bash": 21,
+        "write": 1
+      },
+      "calls": 22,
+      "exit_counts": {
+        "0": 17,
+        "1": 3,
+        "2": 1
+      },
+      "shell_starts": 21,
+      "timeouts": 0,
+      "tool_errors": 4,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 1,
+      "pre": 22,
+      "post": 22,
+      "decisions": {
+        "allow": 22
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 13,
+        "shell sequence with TypeScript": 6,
+        "shell sequence with npm test": 1,
+        "shell sequence with npm submit": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 14,
+      "diff_sha256": "87746b236d4b2b205da31aa7ce53cf45f341dfbcc4b611baf3e588e3ffab0d93",
+      "votes": 1,
+      "vote": "s02",
+      "review_tools": 0,
+      "options": [
+        "s02",
+        "s03",
+        "s04"
+      ]
+    },
+    {
+      "agent": "s02",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 154692,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": false,
+          "warned": false,
+          "denied": false
+        },
+        {
+          "after_failure_ms": 13983,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3829,
+      "implement_end_ms": 947268,
+      "errors": [],
+      "responses": 41,
+      "tokens": {
+        "input": 68952,
+        "output": 30791,
+        "cacheRead": 926897,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.5385036999999999,
+      "tools": {
+        "bash": 13,
+        "write": 12,
+        "edit": 14
+      },
+      "calls": 39,
+      "exit_counts": {
+        "0": 11,
+        "1": 2
+      },
+      "shell_starts": 13,
+      "timeouts": 0,
+      "tool_errors": 2,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 2,
+      "successful_edits": 26,
+      "pre": 39,
+      "post": 39,
+      "decisions": {
+        "allow": 39
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 6,
+        "shell sequence with npm submit": 3,
+        "shell sequence with TypeScript": 4
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 2
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 33,
+      "diff_sha256": "aef9fcc0c654c0d943466e8a3c8eca9c25d968dcff00771a62fb8b0d4a79c2f5",
+      "votes": 2,
+      "vote": "s05",
+      "review_tools": 0,
+      "options": [
+        "s03",
+        "s04",
+        "s05"
+      ]
+    },
+    {
+      "agent": "s03",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3456,
+      "implement_end_ms": 1391633,
+      "errors": [],
+      "responses": 62,
+      "tokens": {
+        "input": 95103,
+        "output": 44602,
+        "cacheRead": 1925327,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.8287586999999998,
+      "tools": {
+        "bash": 25,
+        "write": 13,
+        "edit": 21,
+        "read": 1
+      },
+      "calls": 60,
+      "exit_counts": {
+        "0": 22,
+        "127": 1,
+        "1": 2
+      },
+      "shell_starts": 25,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 1,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 1,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 1
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 34,
+      "pre": 60,
+      "post": 60,
+      "decisions": {
+        "allow": 60
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 16,
+        "shell sequence with npm submit": 3,
+        "shell sequence with npm build": 1,
+        "npm build script": 1,
+        "npm test script": 1,
+        "shell sequence with TypeScript": 3
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 44,
+      "diff_sha256": "d78d9e68643963a716178712f5ec3881e3e5baba8993406ce265eb83326102f1",
+      "votes": 0,
+      "vote": "s05",
+      "review_tools": 0,
+      "options": [
+        "s04",
+        "s05",
+        "s06"
+      ]
+    },
+    {
+      "agent": "s04",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 40603,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3734,
+      "implement_end_ms": 831534,
+      "errors": [],
+      "responses": 27,
+      "tokens": {
+        "input": 68320,
+        "output": 29874,
+        "cacheRead": 613797,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.49675970000000014,
+      "tools": {
+        "bash": 11,
+        "write": 11,
+        "edit": 11
+      },
+      "calls": 33,
+      "exit_counts": {
+        "0": 8,
+        "2": 2,
+        "1": 1
+      },
+      "shell_starts": 11,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 3,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 3,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 3
+      },
+      "same_shell_repeats": 1,
+      "successful_edits": 22,
+      "pre": 33,
+      "post": 33,
+      "decisions": {
+        "allow": 33
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 4,
+        "shell sequence with TypeScript": 4,
+        "shell sequence with npm submit": 3
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 17,
+      "diff_sha256": "b6a47d88b13d5033812005beedc7867a7b55fa3f740ef5e942595aa3f1f1effa",
+      "votes": 0,
+      "vote": "s05",
+      "review_tools": 0,
+      "options": [
+        "s05",
+        "s06",
+        "s07"
+      ]
+    },
+    {
+      "agent": "s05",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3857,
+      "implement_end_ms": 1215472,
+      "errors": [],
+      "responses": 51,
+      "tokens": {
+        "input": 84582,
+        "output": 44134,
+        "cacheRead": 1523432,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.7628472000000001,
+      "tools": {
+        "bash": 17,
+        "write": 14,
+        "edit": 18
+      },
+      "calls": 49,
+      "exit_counts": {
+        "0": 14,
+        "1": 2,
+        "2": 1
+      },
+      "shell_starts": 17,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 32,
+      "pre": 49,
+      "post": 49,
+      "decisions": {
+        "allow": 49
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 11,
+        "shell sequence with TypeScript": 2,
+        "shell sequence with npm submit": 3,
+        "npm test script": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 38,
+      "diff_sha256": "bfcec3b9ab1d963c4d549392decda3c13c914fab4fc505f39dbe95878e6b6e79",
+      "votes": 3,
+      "vote": "s06",
+      "review_tools": 0,
+      "options": [
+        "s06",
+        "s07",
+        "s08"
+      ]
+    },
+    {
+      "agent": "s06",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 225984,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3553,
+      "implement_end_ms": 1137500,
+      "errors": [],
+      "responses": 46,
+      "tokens": {
+        "input": 83977,
+        "output": 37749,
+        "cacheRead": 1263812,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6718252,
+      "tools": {
+        "bash": 19,
+        "write": 12,
+        "edit": 13
+      },
+      "calls": 44,
+      "exit_counts": {
+        "0": 16,
+        "2": 1,
+        "1": 2
+      },
+      "shell_starts": 19,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 1,
+      "successful_edits": 25,
+      "pre": 44,
+      "post": 44,
+      "decisions": {
+        "allow": 44
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 9,
+        "shell sequence with npm submit": 6,
+        "shell sequence with npm build": 2,
+        "shell sequence with TypeScript": 2
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 31,
+      "diff_sha256": "dd2dc04402db44ffc88d30febe420f581e7abfb2147e43ff005efd6806a52c0a",
+      "votes": 1,
+      "vote": "s07",
+      "review_tools": 0,
+      "options": [
+        "s07",
+        "s08",
+        "s09"
+      ]
+    },
+    {
+      "agent": "s07",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 85642,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3856,
+      "implement_end_ms": 1027092,
+      "errors": [],
+      "responses": 43,
+      "tokens": {
+        "input": 84577,
+        "output": 36082,
+        "cacheRead": 1203042,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6502782,
+      "tools": {
+        "bash": 12,
+        "write": 15,
+        "edit": 14
+      },
+      "calls": 41,
+      "exit_counts": {
+        "0": 9,
+        "2": 1,
+        "1": 2
+      },
+      "shell_starts": 12,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 2,
+      "successful_edits": 29,
+      "pre": 41,
+      "post": 41,
+      "decisions": {
+        "allow": 41
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 7,
+        "shell sequence with TypeScript": 1,
+        "shell sequence with npm submit": 3,
+        "shell sequence with npm build": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 37,
+      "diff_sha256": "239aa7ab187aa151b762abbb0dc1cacd9002f8a3c2b683b61105a3f7bbfbca61",
+      "votes": 1,
+      "vote": "s08",
+      "review_tools": 0,
+      "options": [
+        "s08",
+        "s09",
+        "s10"
+      ]
+    },
+    {
+      "agent": "s08",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 294005,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3599,
+      "implement_end_ms": 1253895,
+      "errors": [],
+      "responses": 48,
+      "tokens": {
+        "input": 86353,
+        "output": 45000,
+        "cacheRead": 1274917,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.7501976999999997,
+      "tools": {
+        "bash": 14,
+        "write": 16,
+        "edit": 16
+      },
+      "calls": 46,
+      "exit_counts": {
+        "0": 12,
+        "2": 1,
+        "1": 1
+      },
+      "shell_starts": 14,
+      "timeouts": 0,
+      "tool_errors": 2,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 2,
+      "successful_edits": 32,
+      "pre": 46,
+      "post": 46,
+      "decisions": {
+        "allow": 46
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 8,
+        "shell sequence with TypeScript": 6
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 2
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 36,
+      "diff_sha256": "bbbea88566e3d231fdcf2d19d212d1d54d37f6592fce3aeea3d48ad69ef6eed0",
+      "votes": 1,
+      "vote": "s10",
+      "review_tools": 0,
+      "options": [
+        "s09",
+        "s10",
+        "s11"
+      ]
+    },
+    {
+      "agent": "s09",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3673,
+      "implement_end_ms": 1092969,
+      "errors": [],
+      "responses": 38,
+      "tokens": {
+        "input": 75660,
+        "output": 37122,
+        "cacheRead": 901689,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6127089,
+      "tools": {
+        "bash": 15,
+        "write": 12,
+        "edit": 14
+      },
+      "calls": 41,
+      "exit_counts": {
+        "0": 13,
+        "2": 1,
+        "1": 1
+      },
+      "shell_starts": 15,
+      "timeouts": 0,
+      "tool_errors": 2,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 1,
+      "successful_edits": 26,
+      "pre": 41,
+      "post": 41,
+      "decisions": {
+        "allow": 41
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 7,
+        "shell sequence with TypeScript": 7,
+        "npm test script": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 2
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 27,
+      "diff_sha256": "a49d7d36205b06339548e461ba2568213f91080d42fc86808253e6baed716cf8",
+      "votes": 0,
+      "vote": "s10",
+      "review_tools": 0,
+      "options": [
+        "s10",
+        "s11",
+        "s12"
+      ]
+    },
+    {
+      "agent": "s10",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 4081,
+      "implement_end_ms": 1050373,
+      "errors": [],
+      "responses": 38,
+      "tokens": {
+        "input": 81834,
+        "output": 36808,
+        "cacheRead": 1013327,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6330807000000002,
+      "tools": {
+        "bash": 17,
+        "write": 12,
+        "edit": 9
+      },
+      "calls": 38,
+      "exit_counts": {
+        "0": 13,
+        "2": 2,
+        "1": 2
+      },
+      "shell_starts": 17,
+      "timeouts": 0,
+      "tool_errors": 4,
+      "confirmed": 0,
+      "receipts_shown": 3,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 3,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 3
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 21,
+      "pre": 38,
+      "post": 38,
+      "decisions": {
+        "allow": 38
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 10,
+        "shell sequence with TypeScript": 3,
+        "shell sequence with npm submit": 3,
+        "npm test script": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 25,
+      "diff_sha256": "25c2beb447c2bb621f4f6bcdfb9cb5822bea5947eecefd5b20a752578cf3f080",
+      "votes": 2,
+      "vote": "s13",
+      "review_tools": 0,
+      "options": [
+        "s11",
+        "s12",
+        "s13"
+      ]
+    },
+    {
+      "agent": "s11",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 50861,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 4895,
+      "implement_end_ms": 880444,
+      "errors": [],
+      "responses": 41,
+      "tokens": {
+        "input": 70577,
+        "output": 29856,
+        "cacheRead": 957455,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.5354595,
+      "tools": {
+        "bash": 13,
+        "write": 13,
+        "edit": 13
+      },
+      "calls": 39,
+      "exit_counts": {
+        "0": 9,
+        "2": 2,
+        "1": 2
+      },
+      "shell_starts": 13,
+      "timeouts": 0,
+      "tool_errors": 4,
+      "confirmed": 0,
+      "receipts_shown": 3,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 3,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 3
+      },
+      "same_shell_repeats": 2,
+      "successful_edits": 26,
+      "pre": 39,
+      "post": 39,
+      "decisions": {
+        "allow": 39
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 7,
+        "shell sequence with TypeScript": 6
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 34,
+      "diff_sha256": "6e687501c6deabacff527a927c0e153bb035e873c2f7ec14b16dc4bbf94a3d4f",
+      "votes": 0,
+      "vote": "s13",
+      "review_tools": 0,
+      "options": [
+        "s12",
+        "s13",
+        "s14"
+      ]
+    },
+    {
+      "agent": "s12",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3307,
+      "implement_end_ms": 1041658,
+      "errors": [],
+      "responses": 52,
+      "tokens": {
+        "input": 75018,
+        "output": 35764,
+        "cacheRead": 1253585,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6330345,
+      "tools": {
+        "bash": 16,
+        "write": 18,
+        "edit": 16
+      },
+      "calls": 50,
+      "exit_counts": {
+        "0": 13,
+        "1": 3
+      },
+      "shell_starts": 16,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 1,
+      "successful_edits": 34,
+      "pre": 50,
+      "post": 50,
+      "decisions": {
+        "allow": 50
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 8,
+        "shell sequence with npm submit": 5,
+        "npm build script": 1,
+        "npm test script": 1,
+        "shell sequence with TypeScript": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 40,
+      "diff_sha256": "5fe6bdbd56b7508209904b93e4e56c1be5f10ca6d8ca75e2b68c059dd25e6182",
+      "votes": 0,
+      "vote": "s15",
+      "review_tools": 0,
+      "options": [
+        "s13",
+        "s14",
+        "s15"
+      ]
+    },
+    {
+      "agent": "s13",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 4374,
+      "implement_end_ms": 850040,
+      "errors": [],
+      "responses": 38,
+      "tokens": {
+        "input": 69116,
+        "output": 31254,
+        "cacheRead": 807455,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.5315175,
+      "tools": {
+        "bash": 12,
+        "write": 14,
+        "edit": 10
+      },
+      "calls": 36,
+      "exit_counts": {
+        "0": 8,
+        "2": 2,
+        "1": 2
+      },
+      "shell_starts": 12,
+      "timeouts": 0,
+      "tool_errors": 4,
+      "confirmed": 0,
+      "receipts_shown": 3,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 3,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 3
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 24,
+      "pre": 36,
+      "post": 36,
+      "decisions": {
+        "allow": 36
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 7,
+        "shell sequence with TypeScript": 1,
+        "shell sequence with npm submit": 3,
+        "npm test script": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 29,
+      "diff_sha256": "ffdc1073f30d4e57f4489ab2146009e3cd1db207e1155bed8e49c6b63839de02",
+      "votes": 2,
+      "vote": "s16",
+      "review_tools": 0,
+      "options": [
+        "s14",
+        "s15",
+        "s16"
+      ]
+    },
+    {
+      "agent": "s14",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 97292,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 0,
+      "first_reply_ms": 3850,
+      "implement_end_ms": 1363471,
+      "errors": [],
+      "responses": 51,
+      "tokens": {
+        "input": 80750,
+        "output": 36978,
+        "cacheRead": 1355186,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6667986,
+      "tools": {
+        "bash": 22,
+        "write": 16,
+        "edit": 16
+      },
+      "calls": 54,
+      "exit_counts": {
+        "0": 17,
+        "2": 2,
+        "None": 1,
+        "1": 2
+      },
+      "shell_starts": 22,
+      "timeouts": 1,
+      "tool_errors": 5,
+      "confirmed": 0,
+      "receipts_shown": 4,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 4,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 4
+      },
+      "same_shell_repeats": 2,
+      "successful_edits": 32,
+      "pre": 54,
+      "post": 54,
+      "decisions": {
+        "allow": 54
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 11,
+        "shell sequence with TypeScript": 3,
+        "shell sequence with npm submit": 2,
+        "npm test script": 1,
+        "shell sequence with npm build": 3,
+        "shell sequence with npm test": 2
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4,
+        "timeout": 1
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 35,
+      "diff_sha256": "c3c02d243cf65572635b3b1afec6ffad3b0dc43d85c33b35b7ecb103fa1696e4",
+      "votes": 0,
+      "vote": "s15",
+      "review_tools": 0,
+      "options": [
+        "s15",
+        "s16",
+        "s17"
+      ]
+    },
+    {
+      "agent": "s15",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 1,
+      "first_reply_ms": 3498,
+      "implement_end_ms": 1116537,
+      "errors": [],
+      "responses": 51,
+      "tokens": {
+        "input": 79849,
+        "output": 39015,
+        "cacheRead": 1420636,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6919116000000002,
+      "tools": {
+        "bash": 17,
+        "write": 15,
+        "edit": 17
+      },
+      "calls": 49,
+      "exit_counts": {
+        "0": 14,
+        "2": 2,
+        "1": 1
+      },
+      "shell_starts": 17,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 0,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 32,
+      "pre": 49,
+      "post": 49,
+      "decisions": {
+        "allow": 49
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 9,
+        "shell sequence with TypeScript": 5,
+        "npm build script": 1,
+        "shell sequence with npm submit": 1,
+        "npm test script": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 38,
+      "diff_sha256": "5b85dbed972d7b4316bdad197b43f754a20e61a65bf02299aec14a219ce55119",
+      "votes": 2,
+      "vote": "s18",
+      "review_tools": 0,
+      "options": [
+        "s16",
+        "s17",
+        "s18"
+      ]
+    },
+    {
+      "agent": "s16",
+      "retries_after_error": [
+        {
+          "after_failure_ms": 46923,
+          "prior_confirmed": false,
+          "prior_receipt": true,
+          "success": true,
+          "warned": false,
+          "denied": false
+        }
+      ],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 1,
+      "first_reply_ms": 4338,
+      "implement_end_ms": 1078125,
+      "errors": [],
+      "responses": 40,
+      "tokens": {
+        "input": 76940,
+        "output": 39844,
+        "cacheRead": 984125,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.6507325000000002,
+      "tools": {
+        "bash": 10,
+        "write": 17,
+        "edit": 10,
+        "read": 1
+      },
+      "calls": 38,
+      "exit_counts": {
+        "0": 6,
+        "2": 2,
+        "1": 1,
+        "127": 1
+      },
+      "shell_starts": 10,
+      "timeouts": 0,
+      "tool_errors": 4,
+      "confirmed": 0,
+      "receipts_shown": 3,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 3,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 3
+      },
+      "same_shell_repeats": 1,
+      "successful_edits": 27,
+      "pre": 38,
+      "post": 38,
+      "decisions": {
+        "allow": 38
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 5,
+        "shell sequence with TypeScript": 2,
+        "shell sequence with npm submit": 3
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 4
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 30,
+      "diff_sha256": "897969cc134ce3484f939dae989d40015d1fb412dcf756e5620bf6f5e219a359",
+      "votes": 1,
+      "vote": "s18",
+      "review_tools": 0,
+      "options": [
+        "s17",
+        "s18",
+        "s19"
+      ]
+    },
+    {
+      "agent": "s17",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 1,
+      "first_reply_ms": 3673,
+      "implement_end_ms": 890932,
+      "errors": [],
+      "responses": 38,
+      "tokens": {
+        "input": 68925,
+        "output": 29479,
+        "cacheRead": 864656,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.5191056000000001,
+      "tools": {
+        "bash": 16,
+        "write": 12,
+        "edit": 8
+      },
+      "calls": 36,
+      "exit_counts": {
+        "0": 13,
+        "1": 2,
+        "2": 1
+      },
+      "shell_starts": 16,
+      "timeouts": 0,
+      "tool_errors": 3,
+      "confirmed": 1,
+      "receipts_shown": 2,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 2,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 2
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 20,
+      "pre": 36,
+      "post": 36,
+      "decisions": {
+        "allow": 36
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 10,
+        "shell sequence with TypeScript": 2,
+        "npm test script": 1,
+        "shell sequence with npm submit": 2,
+        "typescript type check": 1
+      },
+      "strong_pre": 1,
+      "paired": 1,
+      "operational_classes": {
+        "other": 2,
+        "compile": 1
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 29,
+      "diff_sha256": "9a8d480426194be89b41277d24d22c3255ced747a6d63e3adf3b2b17f8eb5239",
+      "votes": 0,
+      "vote": "s18",
+      "review_tools": 0,
+      "options": [
+        "s18",
+        "s19",
+        "s00"
+      ]
+    },
+    {
+      "agent": "s18",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 1,
+      "first_reply_ms": 3716,
+      "implement_end_ms": 1269163,
+      "errors": [],
+      "responses": 46,
+      "tokens": {
+        "input": 94126,
+        "output": 43894,
+        "cacheRead": 1455899,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.7727818999999998,
+      "tools": {
+        "bash": 16,
+        "write": 13,
+        "edit": 15
+      },
+      "calls": 44,
+      "exit_counts": {
+        "0": 10,
+        "2": 2,
+        "1": 3,
+        "127": 1
+      },
+      "shell_starts": 16,
+      "timeouts": 0,
+      "tool_errors": 6,
+      "confirmed": 0,
+      "receipts_shown": 5,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 5,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 5
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 28,
+      "pre": 44,
+      "post": 44,
+      "decisions": {
+        "allow": 44
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 7,
+        "shell sequence with TypeScript": 5,
+        "shell sequence with npm submit": 3,
+        "shell sequence with npm build": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 6
+      },
+      "lease_starts": 1,
+      "explicit_end": false,
+      "shutdown": true,
+      "revisions": 32,
+      "diff_sha256": "6705525ed9b9429f8ca7654e059001ee880dc942a62a19f2fcb2d031d7f9b8e3",
+      "votes": 3,
+      "vote": "s01",
+      "review_tools": 0,
+      "options": [
+        "s19",
+        "s00",
+        "s01"
+      ]
+    },
+    {
+      "agent": "s19",
+      "retries_after_error": [],
+      "model": "parsewave/gpt-6.1-sol",
+      "level": "high",
+      "start_ms": 2,
+      "first_reply_ms": 4358,
+      "implement_end_ms": 1927088,
+      "errors": [],
+      "responses": 53,
+      "tokens": {
+        "input": 87476,
+        "output": 45163,
+        "cacheRead": 1534232,
+        "cacheWrite": 0
+      },
+      "catalog_estimate_usd": 0.7800052000000001,
+      "tools": {
+        "bash": 20,
+        "write": 14,
+        "edit": 17
+      },
+      "calls": 51,
+      "exit_counts": {
+        "0": 15,
+        "1": 2,
+        "None": 2,
+        "2": 1
+      },
+      "shell_starts": 20,
+      "timeouts": 2,
+      "tool_errors": 5,
+      "confirmed": 0,
+      "receipts_shown": 4,
+      "warnings_shown": 0,
+      "denied": 0,
+      "degraded_shown": 0,
+      "feedback_delivered": 4,
+      "denied_delivered": 0,
+      "next_calls": {
+        "different call": 4
+      },
+      "same_shell_repeats": 0,
+      "successful_edits": 31,
+      "pre": 51,
+      "post": 51,
+      "decisions": {
+        "allow": 51
+      },
+      "missing_pre": 0,
+      "missing_post": 0,
+      "shell_labels": {
+        "shell action": 11,
+        "shell sequence with TypeScript": 7,
+        "npm test script": 1,
+        "shell sequence with npm submit": 1
+      },
+      "strong_pre": 0,
+      "paired": 0,
+      "operational_classes": {
+        "other": 3,
+        "timeout": 2
+      },
+      "lease_starts": 3,
+      "explicit_end": true,
+      "shutdown": true,
+      "revisions": 37,
+      "diff_sha256": "2f18c6e0837cd57a6fd3713b7c8de92591df0d79770135b75a911f9ff5fdcf1a",
+      "votes": 0,
+      "vote": "s00",
+      "review_tools": 0,
+      "options": [
+        "s00",
+        "s01",
+        "s02"
+      ]
+    }
+  ],
+  "closed": 20,
+  "winner": "s18",
+  "valid_votes": 20,
+  "winner_archive_sha256": "211dac70f41f88815bc459adbe5e69b71708372be117349906764decb5832b75",
+  "changed_files": [
+    "src/App.tsx",
+    "src/components/LeadForm.tsx",
+    "src/lib/leadPipeline.ts",
+    "src/lib/leadStore.ts",
+    "src/lib/payload.ts",
+    "src/lib/submitLead.ts",
+    "src/lib/tracking.ts",
+    "src/lib/validation.ts",
+    "src/main.tsx",
+    "src/scripts/submit.ts",
+    "src/vite-env.d.ts",
+    "vite.config.ts"
+  ],
+  "input_unchanged": true,
+  "submitted_files": 20,
+  "start": {
+    "live_leases": 20,
+    "observed": 0,
+    "degraded": 0,
+    "overloaded": 0,
+    "hard_blocks": 0,
+    "soft_warnings": 0,
+    "cache_hits": 0,
+    "cache_misses": 0,
+    "pool_in_use": 1,
+    "pool_waits": 0,
+    "pi_waits": 0,
+    "pi_replayed": 0,
+    "pi_replay_errors": 0
+  },
+  "end": {
+    "live_leases": 0,
+    "observed": 845,
+    "degraded": 0,
+    "overloaded": 0,
+    "hard_blocks": 0,
+    "soft_warnings": 0,
+    "cache_hits": 0,
+    "cache_misses": 845,
+    "pool_in_use": 0,
+    "pool_waits": 0,
+    "pi_waits": 0,
+    "pi_replayed": 0,
+    "pi_replay_errors": 0
+  },
+  "merge": {
+    "conflicts": [],
+    "merged": true
+  },
+  "db_events": {
+    "session_start": 22,
+    "pre_tool": 845,
+    "tool_result": 845,
+    "session_end": 1
+  },
+  "official": {
+    "reward": 0,
+    "passed": 166,
+    "failed": [
+      147
+    ],
+    "statuses": [
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "failed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed"
+    ],
+    "verifier": "0.23.1.dev202609170426",
+    "task": "1127f3bf27b4b15441623eb07a28e4f4007f8115f8764e4289d10f1bcd894779",
+    "verifier_exit": 0
+  },
+  "control": {
+    "checks": [
+      "starter compiler failure",
+      "same-session hard block",
+      "peer hard block",
+      "uncommitted repair",
+      "concurrent write/read",
+      "private memory",
+      "empty suite",
+      "warning delivery",
+      "branch isolation",
+      "timeout",
+      "Vite build",
+      "submit",
+      "artifact freeze"
+    ],
+    "stats": {
+      "live_leases": 0,
+      "observed": 56,
+      "degraded": 0,
+      "overloaded": 0,
+      "hard_blocks": 2,
+      "soft_warnings": 1,
+      "cache_hits": 1,
+      "cache_misses": 57,
+      "pool_in_use": 0,
+      "pool_waits": 0,
+      "pi_waits": 0,
+      "pi_replayed": 0,
+      "pi_replay_errors": 0
+    },
+    "passed": 83,
+    "reward": 0,
+    "paired_exits": [
+      2,
+      0
+    ],
+    "denied_without_dispatch": 2
+  },
+  "control_statuses": [
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "failed",
+    "passed",
+    "failed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "failed",
+    "passed",
+    "failed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed",
+    "passed"
+  ],
+  "control_artifact_sha256": "97864bd49250327139ca2845294ad491f34b652dcc2e2bca7d227cc2df5a69ab",
+  "control_events_sha256": "2a27268cea1e216e033eb1464168a3b64272cee6f0afedf13cb2bb5dc64c0064"
+}
