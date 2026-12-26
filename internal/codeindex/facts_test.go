@@ -87,7 +87,7 @@ func TestModuleAndUnsupportedFacts(t *testing.T) {
 	if f.Partial || f.Module != "example.org/project" {
 		t.Fatalf("module = %+v", f)
 	}
-	if !extract("x.py", []byte("def hidden(): pass")).Partial {
+	if !extract("x.rs", []byte("fn hidden() {} ")).Partial {
 		t.Fatal("unsupported source has complete facts")
 	}
 }

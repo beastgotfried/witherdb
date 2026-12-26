@@ -118,7 +118,11 @@ func discover(ctx context.Context, root string) (repository, error) {
 }
 
 func git(ctx context.Context, root string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+	return gitInput(ctx, root, nil, args...)
+}
+
+func gitInput(ctx context.Context, root string, input io.Reader, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false", "-C", root}, args...)...)
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
 		switch key {
@@ -128,6 +132,7 @@ func git(ctx context.Context, root string, args ...string) ([]byte, error) {
 		cmd.Env = append(cmd.Env, entry)
 	}
 	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", "GIT_NO_REPLACE_OBJECTS=1")
+	cmd.Stdin = input
 	cmd.Stderr = io.Discard
 	// Output is bounded even when a repository contains unexpectedly many paths.
 	output := &boundedBuffer{remaining: maxScanBytes}
@@ -158,7 +163,7 @@ func ignored(name string) bool {
 	}
 	for _, component := range strings.Split(name, "/") {
 		switch component {
-		case ".git", "vendor", "node_modules", "build", "dist", "target", ".next":
+		case ".git", "vendor", "node_modules", "build", "dist", "target", ".next", ".yarn", ".pnpm-store", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".nox":
 			return true
 		}
 	}
@@ -166,7 +171,7 @@ func ignored(name string) bool {
 }
 
 func validPath(name string) bool {
-	return name != "" && name != "." && !strings.ContainsRune(name, 0) && utf8.ValidString(name) && !strings.HasPrefix(name, "/") && path.Clean(name) == name && name != ".." && !strings.HasPrefix(name, "../")
+	return name != "" && name != "." && !strings.ContainsAny(name, "\x00\\:") && utf8.ValidString(name) && !strings.HasPrefix(name, "/") && path.Clean(name) == name && name != ".." && !strings.HasPrefix(name, "../")
 }
 
 func candidates(ctx context.Context, r repository) ([]string, error) {

@@ -61,6 +61,9 @@ go test ./...
 go run ./cmd/witherdb
 ```
 
+See [code scope and parser setup](docs/SEARCH.md#parser-setup) for Go, Python and TypeScript/TSX.
+Use [index history](docs/CLI.md#query-and-code-scope) to inspect uncommitted changes.
+
 The service exposes `GET /healthz`, authenticated daemon hooks, durable session branches, action checks, event recording, AST indexing, cleanup, and an MCP stdio server.
 
 ## Local daemon

@@ -2,6 +2,7 @@
 package codeindex
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -23,7 +24,7 @@ type Scope struct {
 	Partial bool     `json:"partial"`
 }
 
-// Report counts work in one committed reconciliation. Parsed counts Go parses;
+// Report counts work in one committed reconciliation. Parsed counts source parses;
 // Reused counts fact-cache hits, including facts used by both base and overlay.
 type Report struct {
 	Files       int   `json:"files"`
@@ -82,7 +83,7 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 		return report, ErrChanged
 	}
 	rootID := privacy.PathID(r.root)
-	cache := factCache{tx: tx, project: project, repository: privacy.PathID(r.identity), ids: map[string]int64{}, report: &report}
+	cache := factCache{tx: tx, project: project, repository: privacy.PathID(r.identity), ids: map[string]int64{}, report: &report, parsers: newParsers(r.root), prepared: map[string]facts{}}
 	snapshot, base, err := baseSnapshot(ctx, r, &cache)
 	if err != nil {
 		return report, err
@@ -94,6 +95,9 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 	report.Files = len(current)
 	report.Skipped = skipped
 	report.Partial = skipped > 0
+	if err = cache.prepare(ctx, current); err != nil {
+		return report, err
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO code_worktrees(project,root,repository,snapshot_id,generation)
  VALUES($1,$2,$3,$4,1) ON CONFLICT(project,root) DO UPDATE SET repository=EXCLUDED.repository,
  snapshot_id=EXCLUDED.snapshot_id,generation=code_worktrees.generation+1,updated_at=now()`, project, rootID, cache.repository, snapshot); err != nil {
@@ -148,7 +152,7 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 		report.Updated++
 	}
 	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM code_files p JOIN code_facts f ON f.id=p.fact_id
- WHERE p.project=$1 AND p.root=$2 AND NOT p.deleted AND f.language='go' AND (f.facts->>'partial')::boolean`, project, rootID).Scan(&report.ParseErrors); err != nil {
+ WHERE p.project=$1 AND p.root=$2 AND NOT p.deleted AND f.language IN ('go','python','typescript') AND (f.facts->>'partial')::boolean`, project, rootID).Scan(&report.ParseErrors); err != nil {
 		return report, err
 	}
 	report.Partial = report.Partial || report.ParseErrors > 0
@@ -214,17 +218,76 @@ type factCache struct {
 	project, repository string
 	ids                 map[string]int64
 	report              *Report
+	parsers             *parsers
+	prepared            map[string]facts
+}
+
+func (c *factCache) prepare(ctx context.Context, sources map[string]source) error {
+	groups := map[string][]string{}
+	languages := map[string]string{}
+	for name, src := range sources {
+		lang := language(name)
+		if lang != "python" && lang != "typescript" {
+			continue
+		}
+		key := c.parsers.key(name, src.hash)
+		if _, ok := c.ids[key]; ok {
+			continue
+		}
+		version := c.parsers.version(name)
+		groups[version] = append(groups[version], src.hash)
+		languages[version] = lang
+	}
+	for version, hashes := range groups {
+		rows, err := c.tx.QueryContext(ctx, `SELECT id,content_hash FROM code_facts WHERE project=$1 AND repository=$2 AND language=$3 AND parser_version=$4 AND content_hash=ANY($5::text[])`, c.project, c.repository, languages[version], version, hashes)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			var hash string
+			if err := rows.Scan(&id, &hash); err != nil {
+				rows.Close()
+				return err
+			}
+			c.ids[languages[version]+":"+version+":"+hash] = id
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
+	}
+	pending := map[string]source{}
+	for name, src := range sources {
+		if language(name) != "python" && language(name) != "typescript" {
+			continue
+		}
+		key := c.parsers.key(name, src.hash)
+		if _, ok := c.ids[key]; ok {
+			continue
+		}
+		if _, ok := c.prepared[key]; ok {
+			continue
+		}
+		pending[name] = src
+	}
+	for key, f := range c.parsers.batch(ctx, pending) {
+		c.prepared[key] = f
+	}
+	return ctx.Err()
 }
 
 func (c *factCache) fact(ctx context.Context, name string, src source) (int64, error) {
 	lang := language(name)
-	key := lang + ":" + src.hash
+	key := c.parsers.key(name, src.hash)
+	version := c.parsers.version(name)
 	if id, ok := c.ids[key]; ok {
 		c.report.Reused++
 		return id, nil
 	}
 	var id int64
-	err := c.tx.QueryRowContext(ctx, `SELECT id FROM code_facts WHERE project=$1 AND repository=$2 AND language=$3 AND parser_version=$4 AND content_hash=$5`, c.project, c.repository, lang, parserVersion, src.hash).Scan(&id)
+	err := c.tx.QueryRowContext(ctx, `SELECT id FROM code_facts WHERE project=$1 AND repository=$2 AND language=$3 AND parser_version=$4 AND content_hash=$5`, c.project, c.repository, lang, version, src.hash).Scan(&id)
 	if err == nil {
 		c.ids[key] = id
 		c.report.Reused++
@@ -233,19 +296,32 @@ func (c *factCache) fact(ctx context.Context, name string, src source) (int64, e
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
 	}
-	f := extract(name, src.data)
+	f, prepared := c.prepared[key]
+	if !prepared {
+		f = extract(name, src.data)
+	}
+	if f.Unavailable {
+		version += ":retry"
+	}
 	data, err := json.Marshal(f)
 	if err != nil {
 		return 0, err
 	}
-	if lang == "go" {
+	if lang == "go" || lang == "python" || lang == "typescript" {
 		c.report.Parsed++
 	}
 	if err = c.tx.QueryRowContext(ctx, `INSERT INTO code_facts(project,repository,language,parser_version,content_hash,facts)
- VALUES($1,$2,$3,$4,$5,$6::jsonb) RETURNING id`, c.project, c.repository, lang, parserVersion, src.hash, string(data)).Scan(&id); err != nil {
+ VALUES($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT(project,repository,language,parser_version,content_hash) DO NOTHING RETURNING id`, c.project, c.repository, lang, version, src.hash, string(data)).Scan(&id); errors.Is(err, sql.ErrNoRows) {
+		// Retry fallbacks remain immutable and are never mistaken for usable facts.
+		if err = c.tx.QueryRowContext(ctx, `SELECT id FROM code_facts WHERE project=$1 AND repository=$2 AND language=$3 AND parser_version=$4 AND content_hash=$5`, c.project, c.repository, lang, version, src.hash).Scan(&id); err != nil {
+			return 0, err
+		}
+		c.report.Reused++
+	} else if err != nil {
 		return 0, err
+	} else {
+		c.report.Facts++
 	}
-	c.report.Facts++
 	c.ids[key] = id
 	return id, nil
 }
@@ -265,19 +341,19 @@ func baseSnapshot(ctx context.Context, r repository, c *factCache) (any, map[str
 	case err != nil:
 		return nil, nil, err
 	default:
-		rows, err := c.tx.QueryContext(ctx, `SELECT b.path,b.fact_id,f.parser_version FROM code_base_files b JOIN code_facts f ON f.id=b.fact_id WHERE b.snapshot_id=$1`, id)
+		rows, err := c.tx.QueryContext(ctx, `SELECT b.path,b.fact_id,f.parser_version,f.language FROM code_base_files b JOIN code_facts f ON f.id=b.fact_id WHERE b.snapshot_id=$1`, id)
 		if err != nil {
 			return nil, nil, err
 		}
 		defer rows.Close()
 		stale := false
 		for rows.Next() {
-			var name, version string
+			var name, version, lang string
 			var factID int64
-			if err := rows.Scan(&name, &factID, &version); err != nil {
+			if err := rows.Scan(&name, &factID, &version, &lang); err != nil {
 				return nil, nil, err
 			}
-			if version != parserVersion || ignored(name) {
+			if version != c.parsers.version(name) || lang != language(name) || ignored(name) {
 				stale = true
 			}
 			base[name] = factID
@@ -299,6 +375,9 @@ func baseSnapshot(ctx context.Context, r repository, c *factCache) (any, map[str
 		return nil, nil, err
 	}
 	total, count := 0, 0
+	sources := map[string]source{}
+	var batch []baseBlob
+	batchBytes := 0
 	for _, entry := range strings.Split(string(listing), "\x00") {
 		if entry == "" {
 			continue
@@ -318,6 +397,9 @@ func baseSnapshot(ctx context.Context, r repository, c *factCache) (any, map[str
 		if err != nil {
 			return nil, nil, err
 		}
+		if size < 0 || fields[1] != "blob" {
+			return nil, nil, errors.New("code index: invalid base blob")
+		}
 		if size > maxFileBytes {
 			continue
 		}
@@ -326,14 +408,23 @@ func baseSnapshot(ctx context.Context, r repository, c *factCache) (any, map[str
 		if total > maxScanBytes || count > maxFiles {
 			return nil, nil, ErrBudget
 		}
-		data, err := git(ctx, r.root, "cat-file", "blob", fields[2])
-		if err != nil {
-			return nil, nil, err
+		batch = append(batch, baseBlob{name: name, oid: fields[2], size: size})
+		batchBytes += size
+		if len(batch) >= 512 || batchBytes >= 8<<20 {
+			if err := readBlobs(ctx, r.root, batch, sources); err != nil {
+				return nil, nil, err
+			}
+			batch, batchBytes = batch[:0], 0
 		}
-		if language(name) == "go" && generated(data) {
-			continue
-		}
-		factID, err := c.fact(ctx, name, source{hash: digest(data), data: data})
+	}
+	if err := readBlobs(ctx, r.root, batch, sources); err != nil {
+		return nil, nil, err
+	}
+	if err := c.prepare(ctx, sources); err != nil {
+		return nil, nil, err
+	}
+	for name, src := range sources {
+		factID, err := c.fact(ctx, name, src)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -343,6 +434,44 @@ func baseSnapshot(ctx context.Context, r repository, c *factCache) (any, map[str
 		base[name] = factID
 	}
 	return id, base, nil
+}
+
+type baseBlob struct {
+	name, oid string
+	size      int
+}
+
+func readBlobs(ctx context.Context, root string, batch []baseBlob, sources map[string]source) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	var input strings.Builder
+	for _, b := range batch {
+		input.WriteString(b.oid)
+		input.WriteByte('\n')
+	}
+	data, err := gitInput(ctx, root, strings.NewReader(input.String()), "cat-file", "--batch")
+	if err != nil {
+		return err
+	}
+	// Blob contents are binary. Verify the header, then consume the exact
+	// ls-tree byte count so an embedded newline cannot shift the next record.
+	for _, b := range batch {
+		header, rest, ok := bytes.Cut(data, []byte{'\n'})
+		if !ok || string(header) != b.oid+" blob "+strconv.Itoa(b.size) || len(rest) <= b.size || rest[b.size] != '\n' {
+			return ErrChanged
+		}
+		body := rest[:b.size:b.size]
+		data = rest[b.size+1:]
+		if language(b.name) == "go" && generated(body) {
+			continue
+		}
+		sources[b.name] = source{hash: digest(body), data: body}
+	}
+	if len(data) != 0 {
+		return ErrChanged
+	}
+	return nil
 }
 
 // GC removes obsolete base snapshots and at most limit unreferenced syntax

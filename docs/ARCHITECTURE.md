@@ -223,7 +223,7 @@ A failure receipt requires evidence from a failed build, test, linter, reverted 
 
 ## 7. Code index and AST model
 
-The [code scope and BM25 contract](SEARCH.md) defines the first parser and the search rules.
+The [code scope and BM25 contract](SEARCH.md) defines the language parsers and the search rules.
 An AST describes one source file. It does not store agent memory.
 
 A repository index is a graph of files, symbols, imports, and references.
@@ -503,7 +503,7 @@ Implemented now:
 - Native host installers and codecs for Claude, Codex, Cursor, Grok, Gemini, Devin, Windsurf, Pi, and OpenCode.
 - Automatic pre-tool checks, post-tool observations, objective failure receipts, dependency freshness, and exact hard blocks.
 - Session-scoped MCP operations, branch isolation, one-time overrides, branch merges, and conflict reporting.
-- Content-addressed Go AST indexing, scoped BM25 retrieval, bounded LRU caches, retention cleanup, and benchmark drivers.
+- Content-addressed Go, Python and TypeScript AST indexes, scoped BM25 retrieval, bounded LRU caches, retention cleanup, and benchmark drivers.
 - Fail-open degraded behavior for unavailable databases, malformed responses, overload, and timeout.
 - [Native Pi checks](../integrations/HOSTS.md#native-pi-1100-retry-checks-schema-16) for a bounded set of local pytest assertions.
 - Durable replay of Pi tool results. The daemon keeps replay separate from verified gate evidence.

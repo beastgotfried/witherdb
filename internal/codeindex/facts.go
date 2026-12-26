@@ -14,7 +14,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
-const parserVersion = "go-ast-v2"
+const parserVersion = "syntax-v4"
 
 // Position uses one-based lines and byte columns; Offset is a zero-based byte offset.
 type Position struct {
@@ -25,10 +25,11 @@ type Position struct {
 
 // Declaration has a half-open source range and a file-local name.
 type Declaration struct {
-	Name  string   `json:"name"`
-	Kind  string   `json:"kind"`
-	Start Position `json:"start"`
-	End   Position `json:"end"`
+	Name     string   `json:"name"`
+	Kind     string   `json:"kind"`
+	Start    Position `json:"start"`
+	End      Position `json:"end"`
+	Exported bool     `json:"exported,omitempty"`
 }
 
 type facts struct {
@@ -36,7 +37,16 @@ type facts struct {
 	Module       string        `json:"module,omitempty"`
 	Declarations []Declaration `json:"declarations,omitempty"`
 	Imports      []string      `json:"imports,omitempty"`
+	Dependencies []dependency  `json:"dependencies,omitempty"`
+	Exports      []string      `json:"exports,omitempty"`
 	Partial      bool          `json:"partial"`
+	// Unavailable facts are published as file-only fallbacks and retried on Sync.
+	Unavailable bool `json:"unavailable,omitempty"`
+}
+
+type dependency struct {
+	Module string   `json:"module"`
+	Names  []string `json:"names,omitempty"`
 }
 
 func digest(data []byte) string {
@@ -48,8 +58,13 @@ func language(name string) string {
 	if path.Base(name) == "go.mod" {
 		return "gomod"
 	}
-	if path.Ext(name) == ".go" {
+	switch path.Ext(name) {
+	case ".go":
 		return "go"
+	case ".py", ".pyi":
+		return "python"
+	case ".ts", ".tsx":
+		return "typescript"
 	}
 	return "text"
 }
@@ -73,6 +88,10 @@ func extract(name string, data []byte) facts {
 	case "text":
 		f.Partial = true
 		return f
+	case "python", "typescript":
+		// Sync uses the batched parser path; extract remains useful for small callers.
+		p := newParsers()
+		return p.extractOne(name, data)
 	}
 	fs := token.NewFileSet()
 	tree, err := parser.ParseFile(fs, name, data, parser.AllErrors|parser.SkipObjectResolution)
@@ -90,7 +109,11 @@ func extract(name string, data []byte) facts {
 			f.Partial = true
 			return
 		}
-		f.Declarations = append(f.Declarations, Declaration{Name: name, Kind: kind, Start: pos(n.Pos()), End: pos(n.End())})
+		exported := ast.IsExported(name[strings.LastIndex(name, ".")+1:])
+		f.Declarations = append(f.Declarations, Declaration{Name: name, Kind: kind, Start: pos(n.Pos()), End: pos(n.End()), Exported: exported})
+		if exported {
+			f.Exports = append(f.Exports, name)
+		}
 	}
 	for _, declaration := range tree.Decls {
 		switch d := declaration.(type) {
@@ -128,7 +151,7 @@ func extract(name string, data []byte) facts {
 			break
 		}
 		value, err := strconv.Unquote(imp.Path.Value)
-		if err != nil || privacy.Mask(value) != value {
+		if err != nil || strings.ContainsRune(value, 0) || privacy.Mask(value) != value {
 			f.Partial = true
 			continue
 		}
@@ -185,4 +208,51 @@ func offset(data []byte, line, column int) (int, bool) {
 		return 0, false
 	}
 	return start + column - 1, true
+}
+
+func sourceOffset(data []byte, lang string, line, column int) (int, bool) {
+	if lang == "go" {
+		return offset(data, line, column)
+	}
+	if line < 1 || column < 1 {
+		return 0, false
+	}
+	start, current := 0, 1
+	for i := 0; i <= len(data); {
+		width := 0
+		if i < len(data) {
+			switch data[i] {
+			case '\n':
+				width = 1
+			case '\r':
+				width = 1
+				if i+1 < len(data) && data[i+1] == '\n' {
+					width = 2
+				}
+			case 0xe2:
+				if lang == "typescript" && i+2 < len(data) && data[i+1] == 0x80 && (data[i+2] == 0xa8 || data[i+2] == 0xa9) {
+					width = 3
+				}
+			}
+		}
+		if width > 0 || i == len(data) {
+			if current == line {
+				if column-1 <= i-start {
+					return start + column - 1, true
+				}
+				return 0, false
+			}
+			current++
+			start = i + width
+		}
+		if i == len(data) {
+			break
+		}
+		if width > 0 {
+			i += width
+		} else {
+			i++
+		}
+	}
+	return 0, false
 }

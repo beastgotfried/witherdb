@@ -49,13 +49,15 @@ func (s *Service) query(ctx context.Context, p Project, q Request) (Results, err
 		if err != nil {
 			return result, err
 		}
+		files = scope.Files
+		symbols = append(symbols, scope.Symbols...)
+		result.Scope = "AST"
 		if scope.Partial {
 			result.Partial = true
-			result.Scope = "path fallback"
-		} else {
-			files = scope.Files
-			symbols = append(symbols, scope.Symbols...)
-			result.Scope = "AST"
+			result.Scope = "partial AST"
+			if len(scope.Files) == 1 && len(scope.Symbols) == 0 {
+				result.Scope = "path fallback"
+			}
 		}
 	}
 	var epoch int64

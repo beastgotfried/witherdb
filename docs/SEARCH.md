@@ -1,6 +1,6 @@
 # Code scope and BM25
 
-**Design contract, not a feature announcement.** `internal/search` implements the tokenizer and in-memory BM25 scorer. The worktree index and the database query path remain future work.
+The worktree index supplies code scope. PostgreSQL supplies visible memories and postings. `internal/search` scores the candidates.
 
 ## What the two indexes answer
 
@@ -27,7 +27,10 @@ A later merge can share verified evidence. A shared file hash never grants acces
 
 ## Code index: source files to facts
 
-The first parser uses Go's `go/parser`, `go/ast`, and `go/token`. Keep the parser tree only for extraction.
+Go uses `go/parser`, `go/ast`, and `go/token`. Python uses the standard `ast` module.
+TypeScript uses the compiler's `createSourceFile` with different identities for TS and TSX.
+The helpers parse bounded batches of source bytes in temporary directories. They do not load project modules or plugins.
+The index keeps facts, not source text or parser trees.
 Store declaration names, kinds, source ranges, and import paths. Use repository-relative paths and one-based source positions with byte columns.
 Resolve an edit to the smallest enclosing declaration. Leave ambiguous targets unresolved.
 A parser alone does not prove which function a call invokes. Do not invent call edges from equal names.
@@ -35,9 +38,26 @@ A parser alone does not prove which function a call invokes. Do not invent call 
 - **Base:** Enumerate tracked source files at the base commit in the background. Skip vendor, generated, and build paths by default.
 - **Overlay:** Map changed or new paths to current content hashes. A deletion masks the base path. A rename masks the old path and adds the new path.
 - **Reuse:** Key immutable syntax facts by repository, language, parser version, and SHA-256 of the file bytes. Resolve package and import links separately per worktree.
-- **Update:** Coalesce hook and watcher events by worktree and path. Reconcile after checkout or rebase. Include uncommitted changes.
+- **Update:** Combine hook and periodic requests per worktree. Include staged, unstaged and non-ignored untracked changes.
 - **Race:** Publish a result only if the worktree generation and the path hash still match the job. Discard obsolete results.
 - **Fallback:** For unsupported languages, incomplete parses, or stale facts, use known paths and text. Report partial scope. Never wait for a full parse before a tool call.
+
+### Parser setup
+
+Use the same trusted tools for the daemon, CLI and MCP. Set the variables before the daemon starts.
+Do not use a compiler or interpreter from the checkout under analysis.
+
+| Source | Tool | Direct import scope |
+| --- | --- | --- |
+| Go, including tests | Built in | Local Go modules and package members |
+| Python `.py`, `.pyi` | `/usr/bin/python3` or absolute `WITHERDB_CODEINDEX_PYTHON` | Relative imports, packages, stubs, repository and `src` layouts |
+| TypeScript `.ts`, `.tsx`, `.d.ts` | Absolute `WITHERDB_CODEINDEX_NODE` and `WITHERDB_CODEINDEX_TYPESCRIPT` (the `typescript.js` file) | Relative imports, re-exports, directory indexes and local extension substitution |
+
+Use Python 3.9 or later and a current Node executable. The integration checks use TypeScript 5.8.3.
+Run `witherdb index sync` after a tool change. A missing tool does not authorize an old parser result.
+A query with a fresh declaration and unresolved external imports can use the declaration and known local files.
+The response reports `partial AST` in this case. A stale target falls back to the requested path.
+This is syntax analysis, not a type checker. The resolver does not execute build scripts or interpret custom module search paths.
 
 ## Memory index: records to terms
 

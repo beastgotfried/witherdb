@@ -23,6 +23,7 @@ type readBudget struct {
 	bytes, files int
 	reads        map[string]observedFile
 	directories  map[string][]string
+	parsers      *parsers
 }
 
 func (b *readBudget) read(ctx context.Context, root, name string) ([]byte, bool, error) {
@@ -80,12 +81,12 @@ type storedFile struct {
 	facts            facts
 }
 
-func lookup(ctx context.Context, tx *sql.Tx, project, root, name string) (storedFile, error) {
+func lookup(ctx context.Context, tx *sql.Tx, project, root, name string, p *parsers) (storedFile, error) {
 	var f storedFile
 	var data []byte
 	err := tx.QueryRowContext(ctx, `SELECT p.path,f.content_hash,f.language,f.facts FROM code_files p
  JOIN code_facts f ON f.id=p.fact_id WHERE p.project=$1 AND p.root=$2 AND p.path=$3
- AND NOT p.deleted AND f.parser_version=$4`, project, privacy.PathID(root), name, parserVersion).Scan(&f.name, &f.hash, &f.lang, &data)
+ AND NOT p.deleted AND f.parser_version=$4`, project, privacy.PathID(root), name, p.version(name)).Scan(&f.name, &f.hash, &f.lang, &data)
 	if err != nil {
 		return f, err
 	}
@@ -121,6 +122,7 @@ func resolveScope(ctx context.Context, db *sql.DB, project, root, filePath strin
 	if err != nil {
 		return result, err
 	}
+	budget.parsers = newParsers(canonical)
 	if filepath.IsAbs(filePath) {
 		filePath, err = filepath.Rel(canonical, filePath)
 		if err != nil {
@@ -140,7 +142,7 @@ func resolveScope(ctx context.Context, db *sql.DB, project, root, filePath strin
 		return result, err
 	}
 	defer tx.Rollback()
-	target, err := lookup(ctx, tx, project, canonical, filePath)
+	target, err := lookup(ctx, tx, project, canonical, filePath, budget.parsers)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
 	}
@@ -151,10 +153,10 @@ func resolveScope(ctx context.Context, db *sql.DB, project, root, filePath strin
 	if err != nil {
 		return result, err
 	}
-	if !ok || target.lang != "go" || target.facts.Partial {
+	if !ok || target.lang != language(filePath) || (target.lang != "go" && target.lang != "python" && target.lang != "typescript") || target.facts.Partial {
 		return result, nil
 	}
-	at, ok := offset(data, line, column)
+	at, ok := sourceOffset(data, target.lang, line, column)
 	if !ok {
 		return result, nil
 	}
@@ -181,14 +183,21 @@ func resolveScope(ctx context.Context, db *sql.DB, project, root, filePath strin
 				matches++
 			}
 		}
-		ambiguous = ambiguous || matches > 1 || enclosing.Name == "_"
+		ambiguous = ambiguous || target.lang == "go" && matches > 1 || enclosing.Name == "_"
 	}
 	if ambiguous {
 		result.Partial = true
 	} else if enclosing != nil {
 		result.Symbols = append(result.Symbols, filePath+":"+enclosing.Name)
 	}
-	if len(target.facts.Imports) > 0 {
+	if target.lang != "go" {
+		files, complete, err := localDependencies(ctx, tx, project, canonical, target, budget)
+		if err != nil {
+			return result, err
+		}
+		result.Files = append(result.Files, files...)
+		result.Partial = result.Partial || !complete
+	} else if len(target.facts.Imports) > 0 {
 		module, dir, found, err := moduleFor(ctx, tx, project, canonical, filePath, budget)
 		if err != nil {
 			return result, err
@@ -249,7 +258,7 @@ func resolveScope(ctx context.Context, db *sql.DB, project, root, filePath strin
 func moduleFor(ctx context.Context, tx *sql.Tx, project, root, filePath string, budget *readBudget) (string, string, bool, error) {
 	dir := path.Dir(filePath)
 	for depth := 0; depth < 128; depth++ {
-		f, err := lookup(ctx, tx, project, root, path.Join(dir, "go.mod"))
+		f, err := lookup(ctx, tx, project, root, path.Join(dir, "go.mod"), budget.parsers)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return "", "", false, err
 		}

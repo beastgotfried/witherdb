@@ -264,6 +264,21 @@ func TestFallbackAndDirectImportFreshness(t *testing.T) {
 	}
 }
 
+func TestGitBatchPreservesBinaryAndEmptyBlobs(t *testing.T) {
+	db, root := database(t), repositoryFixture(t)
+	for name, content := range map[string]string{"a.bin": "a\x00b\n\n", "b": "", "c.bin": "header blob 0\n", "new\nline": "a\x00b\n\n"} {
+		write(t, root, name, content)
+	}
+	runGit(t, root, "add", ".")
+	runGit(t, root, "commit", "-qm", "binary")
+	if got := syncIndex(t, db, "p", root); got.Overlays != 0 || got.Files != 9 {
+		t.Fatal(got)
+	}
+	if n := count(t, db, "SELECT count(*) FROM code_base_files b JOIN code_facts f ON b.fact_id=f.id WHERE f.content_hash=$1", digest([]byte("a\x00b\n\n"))); n != 2 {
+		t.Fatal("binary contents", n)
+	}
+}
+
 func TestNonGitAndGarbageCollection(t *testing.T) {
 	db := database(t)
 	root := t.TempDir()
