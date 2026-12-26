@@ -30,6 +30,7 @@ type sessionIdentity struct {
 
 type lease struct {
 	id      string
+	root    string
 	expires time.Time
 }
 
@@ -39,12 +40,15 @@ type leaseRegistry struct {
 	now     func() time.Time
 }
 
-func (r *leaseRegistry) start(key sessionIdentity, id string) (string, string) {
+func (r *leaseRegistry) start(key sessionIdentity, id, root string) (string, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
 	current, exists := r.entries[key]
 	if exists && now.Before(current.expires) {
+		if root != "" {
+			current.root = root
+		}
 		current.expires = now.Add(leaseTTL)
 		r.entries[key] = current
 		return "reused", current.id
@@ -55,7 +59,7 @@ func (r *leaseRegistry) start(key sessionIdentity, id string) (string, string) {
 			return "overloaded", ""
 		}
 	}
-	r.entries[key] = lease{id: id, expires: now.Add(leaseTTL)}
+	r.entries[key] = lease{id: id, root: root, expires: now.Add(leaseTTL)}
 	return "started", id
 }
 
@@ -119,7 +123,7 @@ func (a *API) startSession(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "lease unavailable"})
 		return
 	}
-	status, id := a.leases.start(input.sessionIdentity, hex.EncodeToString(raw[:]))
+	status, id := a.leases.start(input.sessionIdentity, hex.EncodeToString(raw[:]), "")
 	if id == "" {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": status})
 		return

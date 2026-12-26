@@ -171,6 +171,26 @@ func TestSessionIdentitySeparatesAgentsAndWorktrees(t *testing.T) {
 	}
 }
 
+func TestReconciliationUsesOnlyLiveLocalRoots(t *testing.T) {
+	api := NewDaemonAPI("test")
+	now := time.Now()
+	api.leases.now = func() time.Time { return now }
+	key := sessionIdentity{ProjectID: "p", RunID: "1"}
+	api.leases.start(key, "a", "/checkout")
+	api.leases.start(sessionIdentity{ProjectID: "unknown"}, "b", "")
+	other := key
+	other.RunID = "2"
+	api.leases.start(other, "c", "/checkout")
+	api.leases.end(key, "a")
+	if roots := api.ActiveWorktrees(); len(roots) != 1 || roots["/checkout"] != "p" {
+		t.Fatal(roots)
+	}
+	now = now.Add(leaseTTL)
+	if len(api.ActiveWorktrees()) != 0 {
+		t.Fatal("expired path retained")
+	}
+}
+
 func TestSessionsExpireAndOldEndCannotCloseReplacement(t *testing.T) {
 	now := time.Unix(100, 0)
 	api := NewDaemonAPI("secret")

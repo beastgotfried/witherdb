@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 const visibleCTE = `WITH RECURSIVE lineage AS (
@@ -28,6 +30,8 @@ func scanMemory(row scanner) (Memory, error) {
 	if err := row.Scan(&m.ID, &m.Key, &m.Kind, &m.Text, &m.Verified, &files, &symbols, &m.Seq, &m.Branch, &m.Source); err != nil {
 		return Memory{}, err
 	}
+	// Old memory versions can predate the privacy filter.
+	m.Text = privacy.Mask(m.Text)
 	if err := json.Unmarshal(files, &m.Files); err != nil {
 		return Memory{}, err
 	}

@@ -10,9 +10,11 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
-const parserVersion = "go-ast-v1"
+const parserVersion = "go-ast-v2"
 
 // Position uses one-based lines and byte columns; Offset is a zero-based byte offset.
 type Position struct {
@@ -59,7 +61,10 @@ func extract(name string, data []byte) facts {
 		for _, line := range strings.Split(string(data), "\n") {
 			fields := strings.Fields(strings.SplitN(line, "//", 2)[0])
 			if len(fields) == 2 && fields[0] == "module" {
-				f.Module = strings.Trim(fields[1], "\"")
+				module := strings.Trim(fields[1], "\"")
+				if privacy.Mask(module) == module {
+					f.Module = module
+				}
 				break
 			}
 		}
@@ -123,7 +128,7 @@ func extract(name string, data []byte) facts {
 			break
 		}
 		value, err := strconv.Unquote(imp.Path.Value)
-		if err != nil {
+		if err != nil || privacy.Mask(value) != value {
 			f.Partial = true
 			continue
 		}

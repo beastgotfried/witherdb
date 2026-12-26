@@ -71,18 +71,14 @@ func attach(parent context.Context, api *httpapi.API, raw string) func() {
 			case <-watch.C:
 				job, cancel := context.WithTimeout(ctx, 2*time.Second)
 				_ = service.ExpireRuns(job)
-				rows, err := db.QueryContext(job, `SELECT DISTINCT project_id,worktree_path FROM agent_sessions WHERE ended_at IS NULL AND expires_at>clock_timestamp() LIMIT 256`)
-				if err == nil {
-					for rows.Next() {
-						var p app.Project
-						if rows.Scan(&p.ID, &p.Root) == nil && len(due) < 256 {
-							local, err := app.Locate(job, p.Root, "")
-							if err == nil && local.ID == p.ID && local.Root == p.Root {
-								due[p.Root] = local
-							}
-						}
+				for root, id := range api.ActiveWorktrees() {
+					if len(due) >= 256 || job.Err() != nil {
+						break
 					}
-					rows.Close()
+					local, err := app.Locate(job, root, "")
+					if err == nil && local.ID == id && local.Root == root {
+						due[root] = local
+					}
 				}
 				cancel()
 			case <-maintenance.C:

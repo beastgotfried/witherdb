@@ -22,6 +22,25 @@ Operation results are newline-terminated JSON on stdout. Help is plain text.
 `exec` passes through the child's output. Validation errors and backend errors
 are returned to the application for presentation and exit-code handling.
 
+## Privacy and upgrades
+
+The privacy filter runs automatically. For example, `TS2345 alex@example.org at /home/alex/app/main.go:42` becomes `TS2345 [EMAIL] at [HOME]/app/main.go:42`.
+The original command and file contents determine a gate decision. The filter does not change them.
+
+**Warning:** Migration 15 replaces absolute path columns with irreversible path IDs. It can lock large event tables.
+Do not mix old and new processes against one database.
+
+1. Schedule a maintenance window.
+2. Stop all witherDB clients and daemons that use this database.
+3. Back up the database securely.
+4. Run `witherdb migrate` with the new binary.
+5. Run `witherdb doctor` in a registered worktree.
+6. Run `witherdb index sync` to refresh code facts.
+7. Restart the daemon and clients with the new binary.
+
+The CLI masks old memory and event data on read. The migration does not erase historical free text or backups.
+See [privacy limits](ARCHITECTURE.md#personal-data-and-diagnostic-evidence) before you share output.
+
 ## Memory and branches
 
 ```sh

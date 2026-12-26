@@ -87,6 +87,10 @@ Keep the runtime files out of the repository.
 For local development, copy `.env.example` to a private `.env` file and replace the dummy database URL.
 Never commit real credentials.
 
+witherDB masks common personal data in diagnostic evidence and memory text without a model call.
+**Before an upgrade**, read the [migration 15 instructions](docs/CLI.md#privacy-and-upgrades).
+The migration replaces absolute path columns with irreversible path IDs.
+
 See the [daemon API](integrations/README.md) for session leases, authentication, overload behavior, and host limitations.
 The daemon persists lifecycle and tool events when PostgreSQL is configured.
 It returns a degraded allow when PostgreSQL is unavailable.

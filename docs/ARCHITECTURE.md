@@ -439,6 +439,32 @@ The ownership rules do not change:
 - The local runtime owns temporary acceleration state.
 - The agent owns the final code decision.
 
+### Personal data and diagnostic evidence
+
+`internal/privacy` applies fixed Go regular expressions. It does not call a model or a network service.
+The same input produces the same category labels. The labels do not identify an individual.
+
+- The filter masks common email addresses, phone numbers, and IPv4 and IPv6 addresses. It validates IP candidates before replacement.
+- It masks common home directory prefixes, US SSN formats, and card-like digit sequences.
+- It recognizes labels for names, dates of birth, addresses, and selected government IDs. It does not infer a name from prose.
+- Credential patterns replace the whole excerpt with `[redacted]`. Memory writes reject credential text.
+
+The gate masks evidence before the 512-byte limit. The service masks notes and override reasons before storage.
+BM25 indexes the masked text. The CLI and MCP also mask historical text and metadata on output.
+The gate fingerprints the original action, not the masked text. A privacy match never supplies evidence for a block.
+
+The service rejects detected personal data in new keys, symbols, and branch names instead of combining unrelated records.
+An unsafe hook file list loses its entire dependency scope. The gate cannot issue a hard block from that incomplete scope.
+The code index skips matching paths and omits matching module or import names.
+
+PostgreSQL stores SHA-256 IDs for absolute repository and worktree paths. These IDs are pseudonyms, not encryption.
+The daemon tracks actual roots in local leases. After a restart, the next hook supplies the root for background checks.
+Local processes still need the original action and file paths. The filter does not change child process output.
+
+Regex detection can miss personal data or mask technical values. It cannot guarantee anonymity.
+Migration 15 converts path columns, not historical text, search postings, backups, or arbitrary identifiers.
+Restrict direct database access. See the [upgrade procedure](CLI.md#privacy-and-upgrades).
+
 ## 14. Benchmark architecture
 
 The benchmark compares the same agent and task in controlled conditions.

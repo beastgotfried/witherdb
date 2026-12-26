@@ -111,6 +111,19 @@ func count(t *testing.T, db *sql.DB, query string, args ...any) int {
 	return n
 }
 
+func TestSyncRebuildsPrivateBase(t *testing.T) {
+	db := database(t)
+	root := repositoryFixture(t)
+	syncIndex(t, db, "p", root)
+	if _, err := db.Exec(`UPDATE code_facts SET parser_version='go-ast-v1'`); err != nil {
+		t.Fatal(err)
+	}
+	report := syncIndex(t, db, "p", root)
+	if report.Overlays != 0 || report.Parsed != 3 {
+		t.Fatalf("unchanged worktree after privacy upgrade: %+v", report)
+	}
+}
+
 func TestSyncResolveLinkedWorktreesAndFreshness(t *testing.T) {
 	db := database(t)
 	root := repositoryFixture(t)

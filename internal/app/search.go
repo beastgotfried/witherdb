@@ -90,6 +90,7 @@ func (s *Service) query(ctx context.Context, p Project, q Request) (Results, err
 				continue
 			}
 		}
+		m.Memory = publicMemory(m.Memory)
 		result.Matches = append(result.Matches, m)
 		if len(result.Matches) >= q.Limit {
 			break

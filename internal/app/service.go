@@ -13,6 +13,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/gate"
 	"github.com/beastgotfried/witherdb/internal/hooks"
 	"github.com/beastgotfried/witherdb/internal/postgres"
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 type Service struct {
@@ -74,7 +75,7 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 	}
 	for i, f := range q.Files {
 		rel, err := gate.Relative(p.Root, f)
-		if err != nil || len(rel) > 1024 {
+		if err != nil || len(rel) > 1024 || privacy.Mask(rel) != rel {
 			return nil, errors.New("invalid worktree path")
 		}
 		q.Files[i] = rel
@@ -99,23 +100,34 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 	}
 	switch op {
 	case "branches":
-		return s.Branches(ctx, p.ID)
+		branches, err := s.Branches(ctx, p.ID)
+		for i, b := range branches {
+			branches[i] = publicBranch(b)
+		}
+		return branches, err
 	case "sessions":
 		return s.sessions(ctx, p, q.Limit)
 	case "override":
 		return s.authorize(ctx, p, q)
 	case "fork":
-		return s.Fork(ctx, p.ID, p.Branch, q.Name, q.Workflow)
+		if privacy.Mask(q.Name) != q.Name || privacy.Mask(q.Workflow) != q.Workflow {
+			return nil, errors.New("personal data in branch or workflow name")
+		}
+		b, err := s.Fork(ctx, p.ID, p.Branch, q.Name, q.Workflow)
+		return publicBranch(b), err
 	case "drop", "merge", "diff":
 		var parent string
 		if err := s.DB.QueryRowContext(ctx, "SELECT COALESCE(parent,'') FROM branches WHERE project_id=$1 AND name=$2", p.ID, q.Name).Scan(&parent); err != nil || parent != p.Branch {
 			return nil, errors.New("expected a direct child of the current branch")
 		}
 		if op == "drop" {
-			return map[string]string{"dropped": q.Name}, s.Drop(ctx, p.ID, q.Name)
+			return map[string]string{"dropped": privacy.Mask(q.Name)}, s.Drop(ctx, p.ID, q.Name)
 		}
 		if op == "merge" {
 			conflicts, err := s.Merge(ctx, p.ID, q.Name)
+			for i, key := range conflicts {
+				conflicts[i] = privacy.Mask(key)
+			}
 			return map[string]any{"merged": err == nil && len(conflicts) == 0, "conflicts": conflicts}, err
 		}
 		list, err := s.Visible(ctx, p.ID, q.Name, q.AsOf)
@@ -125,24 +137,22 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 		out := list[:0]
 		for _, m := range list {
 			if m.Branch == q.Name {
-				out = append(out, m)
+				out = append(out, publicMemory(m))
 			}
 		}
 		return out, nil
 	case "put", "verify":
-		return s.memory(ctx, p, q, op == "verify")
+		m, err := s.memory(ctx, p, q, op == "verify")
+		return publicMemory(m), err
 	case "list", "receipts":
 		list, err := s.Visible(ctx, p.ID, p.Branch, q.AsOf)
 		if err != nil {
 			return nil, err
 		}
-		if op == "list" {
-			return list, nil
-		}
 		out := list[:0]
 		for _, m := range list {
-			if m.Kind == "FAILURE_RECEIPT" {
-				out = append(out, m)
+			if op == "list" || m.Kind == "FAILURE_RECEIPT" {
+				out = append(out, publicMemory(m))
 			}
 		}
 		return out, nil
@@ -165,7 +175,11 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 		}
 		return s.record(ctx, p, q, true)
 	case "record_dead_end":
-		return s.byID(ctx, p, q.EventID)
+		r, err := s.byID(ctx, p, q.EventID)
+		r.Primary = privacy.Mask(r.Primary)
+		r.ID = privacy.Mask(r.ID)
+		r.Files = publicFiles(r.Files)
+		return r, err
 	case "report_warn_outcome":
 		if q.Outcome != "AVOIDED_FAILURE" && q.Outcome != "IGNORED_AND_SUCCEEDED" {
 			return nil, errors.New("unsupported warning outcome")
@@ -209,7 +223,8 @@ func (s *Service) memory(ctx context.Context, p Project, q Request, verify bool)
 		if p.Branch == "main" && !q.Verified {
 			return m, errors.New("fork a private branch before writing an unverified note")
 		}
-		if strings.TrimSpace(q.Text) == "" || gate.Redact(q.Text, 8192) != strings.TrimSpace(q.Text) {
+		q.Text = gate.Redact(q.Text, 8192)
+		if q.Text == "" || q.Text == "[redacted]" {
 			return m, errors.New("memory is empty or contains sensitive data")
 		}
 		hashes, err := gate.Snapshot(ctx, p.Root, q.Files)
@@ -261,7 +276,7 @@ func (s *Service) history(ctx context.Context, p Project, op string, limit int) 
   (SELECT count(*) FROM action_attempts WHERE project_id=$1 AND branch=$2),
   (SELECT count(*) FROM failure_receipts f JOIN action_attempts a USING (project_id,event_id) WHERE a.project_id=$1 AND a.branch=$2),
   (SELECT count(*) FROM memory_versions WHERE project_id=$1 AND branch=$2)`, p.ID, p.Branch).Scan(&events, &attempts, &receipts, &memories)
-		return map[string]any{"branch": p.Branch, "events": events, "attempts": attempts, "receipts": receipts, "memory_versions": memories}, err
+		return map[string]any{"branch": privacy.Mask(p.Branch), "events": events, "attempts": attempts, "receipts": receipts, "memory_versions": memories}, err
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT event_id,event_type,occurred_at,retention,payload FROM (SELECT * FROM event_log UNION ALL SELECT * FROM protected_events) e WHERE project_id=$1 AND branch=$2 ORDER BY occurred_at DESC,event_id LIMIT $3`, p.ID, p.Branch, limit)
 	if err != nil {
@@ -276,7 +291,11 @@ func (s *Service) history(ctx context.Context, p Project, op string, limit int) 
 		if err := rows.Scan(&id, &kind, &at, &tier, &data); err != nil {
 			return nil, fmt.Errorf("event: %w", err)
 		}
-		events = append(events, map[string]any{"event_id": id, "type": kind, "occurred_at": at, "retention": tier, "payload": data})
+		payload, err := publicPayload(data)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, map[string]any{"event_id": privacy.Mask(id), "type": kind, "occurred_at": at, "retention": tier, "payload": payload})
 	}
 	return events, rows.Err()
 }

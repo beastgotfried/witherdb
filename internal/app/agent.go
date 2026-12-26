@@ -12,6 +12,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/hooks"
 	"github.com/beastgotfried/witherdb/internal/integration"
 	"github.com/beastgotfried/witherdb/internal/postgres"
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 type AgentEvent struct {
@@ -27,6 +28,9 @@ func (a AgentEvent) Validate() error {
 		if len(id) > 256 || strings.TrimSpace(id) == "" || strings.ContainsAny(id, "\r\n\x00") {
 			return errors.New("missing or invalid host identity")
 		}
+	}
+	if privacy.Mask(a.Parent) != a.Parent || privacy.Mask(a.Event.ParentID) != a.Event.ParentID {
+		return errors.New("invalid parent identity")
 	}
 	if !integration.Supports(a.Host, a.Phase) || len(a.Event.ParentID) > 256 || len(a.Event.ToolID) > 1024 || len(a.Parent) > 1024 || len(a.LeaseID) > 64 || a.Event.ParentID == a.Event.RunID || gate.Redact(a.Event.SessionID, 256) != a.Event.SessionID || gate.Redact(a.Event.RunID, 256) != a.Event.RunID {
 		return errors.New("invalid host or run")
@@ -71,7 +75,7 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 	// A run and its snapshot must both exist, or neither must exist.
 	var registered bool
 	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM worktrees WHERE project_id=$1 AND path=$2)
- FROM projects WHERE id=$1 AND repository_path=$3 FOR NO KEY UPDATE`, p.ID, p.Root, p.Repo).Scan(&registered); err != nil {
+ FROM projects WHERE id=$1 AND repository_path=$3 FOR NO KEY UPDATE`, p.ID, p.worktreeID(), privacy.PathID(p.Repo)).Scan(&registered); err != nil {
 		return p, err
 	}
 	parent := a.Parent
@@ -83,7 +87,7 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 	var priorParent, priorLease string
 	var wasOpen bool
 	err = tx.QueryRowContext(ctx, `SELECT b.parent,s.lease_id,s.ended_at IS NULL AND s.expires_at>clock_timestamp() FROM agent_sessions s JOIN branches b ON b.project_id=s.project_id AND b.name=s.branch
- WHERE s.project_id=$1 AND s.host=$2 AND s.session_id=$3 AND s.run_id=$4 AND s.worktree_path=$5 AND s.branch=$6 AND b.state='ACTIVE' FOR UPDATE OF s`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.Root, p.Branch).Scan(&priorParent, &priorLease, &wasOpen)
+ WHERE s.project_id=$1 AND s.host=$2 AND s.session_id=$3 AND s.run_id=$4 AND s.worktree_path=$5 AND s.branch=$6 AND b.state='ACTIVE' FOR UPDATE OF s`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), p.Branch).Scan(&priorParent, &priorLease, &wasOpen)
 	switch {
 	case err == nil:
 		parent = priorParent
@@ -104,7 +108,7 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 		if !child || p.Root == p.Repo {
 			return p, errors.New("unregistered worktree")
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO worktrees(project_id,path) VALUES ($1,$2) ON CONFLICT DO NOTHING`, p.ID, p.Root); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO worktrees(project_id,path) VALUES ($1,$2) ON CONFLICT DO NOTHING`, p.ID, p.worktreeID()); err != nil {
 			return p, err
 		}
 	}
@@ -114,13 +118,13 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 		}
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO agent_sessions(project_id,host,session_id,run_id,worktree_path,branch,lease_id) VALUES ($1,$2,$3,$4,$5,$6,$7)
- ON CONFLICT(project_id,host,session_id,run_id,worktree_path) DO UPDATE SET lease_id=excluded.lease_id,expires_at=excluded.expires_at,ended_at=NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.Root, p.Branch, lease)
+ ON CONFLICT(project_id,host,session_id,run_id,worktree_path) DO UPDATE SET lease_id=excluded.lease_id,expires_at=excluded.expires_at,ended_at=NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), p.Branch, lease)
 	if err != nil {
 		return p, err
 	}
 	if !wasOpen || priorLease != lease {
 		if priorLease != "" {
-			if _, err = tx.ExecContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3`, p.ID, p.Branch, p.Root); err != nil {
+			if _, err = tx.ExecContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3`, p.ID, p.Branch, p.worktreeID()); err != nil {
 				return p, err
 			}
 		}
@@ -162,12 +166,12 @@ func (s *Service) EndRun(ctx context.Context, p Project, a AgentEvent, lease str
 	if lease == "" || a.LeaseID != lease {
 		return nil
 	}
-	row, err := tx.ExecContext(ctx, `UPDATE agent_sessions SET ended_at=clock_timestamp() WHERE project_id=$1 AND host=$2 AND session_id=$3 AND run_id=$4 AND worktree_path=$5 AND lease_id=$6 AND ended_at IS NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.Root, lease)
+	row, err := tx.ExecContext(ctx, `UPDATE agent_sessions SET ended_at=clock_timestamp() WHERE project_id=$1 AND host=$2 AND session_id=$3 AND run_id=$4 AND worktree_path=$5 AND lease_id=$6 AND ended_at IS NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), lease)
 	if err != nil {
 		return err
 	}
 	if n, _ := row.RowsAffected(); n > 0 {
-		if _, err = tx.ExecContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3`, p.ID, p.Branch, p.Root); err != nil {
+		if _, err = tx.ExecContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3`, p.ID, p.Branch, p.worktreeID()); err != nil {
 			return err
 		}
 		if err = event(ctx, tx, p, Request{Host: a.Host, SessionID: a.Event.SessionID}, randomID(), "session_end", "operational", map[string]string{"branch": p.Branch}); err != nil {
@@ -233,7 +237,7 @@ func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks
 			path = filepath.Join(p.Root, p.Dir, path)
 		}
 		rel, err := gate.Relative(p.Root, path)
-		if err != nil || len(rel) > 1024 {
+		if err != nil || len(rel) > 1024 || privacy.Mask(rel) != rel {
 			q.Files = nil
 			break
 		}

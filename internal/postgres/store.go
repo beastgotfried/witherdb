@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/beastgotfried/witherdb/internal/privacy"
 	"github.com/beastgotfried/witherdb/internal/search"
 )
 
@@ -78,6 +79,7 @@ func (s Store) Register(ctx context.Context, project, repo, worktree string) err
 			return err
 		}
 	}
+	repo, worktree = privacy.PathID(repo), privacy.PathID(worktree)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -314,11 +316,16 @@ func validateMemory(m Memory) error {
 			return err
 		}
 	}
+	for _, id := range []string{m.Key, m.ID, m.Source, m.Branch} {
+		if privacy.Mask(id) != id {
+			return errors.New("private memory identifier")
+		}
+	}
 	if !validText(m.Text) || !validText(m.Kind) || !validText(m.Source) {
 		return errors.New("invalid memory text, kind or source")
 	}
 	for file, hash := range m.Files {
-		if !validText(file) || file == "." || file == "" || path.IsAbs(file) || path.Clean(file) != file || file == ".." || strings.HasPrefix(file, "../") || strings.ContainsAny(file, `\:`) {
+		if !validText(file) || privacy.Mask(file) != file || file == "." || file == "" || path.IsAbs(file) || path.Clean(file) != file || file == ".." || strings.HasPrefix(file, "../") || strings.ContainsAny(file, `\:`) {
 			return errors.New("memory files require canonical relative paths")
 		}
 		if len(hash) != 64 {
@@ -329,7 +336,7 @@ func validateMemory(m Memory) error {
 		}
 	}
 	for _, symbol := range m.Symbols {
-		if !validText(symbol) {
+		if !validText(symbol) || privacy.Mask(symbol) != symbol {
 			return errors.New("invalid memory symbol")
 		}
 	}
@@ -357,9 +364,6 @@ func (s Store) PutTx(ctx context.Context, tx *sql.Tx, project, branch string, m 
 	if tx == nil {
 		return Memory{}, errors.New("nil memory transaction")
 	}
-	if err := validateMemory(m); err != nil {
-		return Memory{}, err
-	}
 	if _, err := lockProject(ctx, tx, project); err != nil {
 		return Memory{}, err
 	}
@@ -374,6 +378,10 @@ func (s Store) PutTx(ctx context.Context, tx *sql.Tx, project, branch string, m 
 }
 
 func writeMemory(ctx context.Context, tx *sql.Tx, project, branch string, m Memory) (Memory, error) {
+	// Promotion can copy metadata from records that predate the privacy filter.
+	if err := validateMemory(m); err != nil {
+		return Memory{}, err
+	}
 	var existing string
 	err := tx.QueryRowContext(ctx, `SELECT id FROM memories WHERE project_id=$1 AND memory_key=$2`, project, m.Key).Scan(&existing)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -411,6 +419,7 @@ func writeMemory(ctx context.Context, tx *sql.Tx, project, branch string, m Memo
 	if err != nil {
 		return Memory{}, err
 	}
+	m.Text = privacy.Mask(m.Text)
 	tokens := search.Tokenize(m.Text)
 	seq, err := nextSeq(ctx, tx, project)
 	if err != nil {

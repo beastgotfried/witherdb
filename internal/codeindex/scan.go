@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"unicode/utf8"
+
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 const (
@@ -151,6 +153,9 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 }
 
 func ignored(name string) bool {
+	if privacy.Mask(name) != name {
+		return true
+	}
 	for _, component := range strings.Split(name, "/") {
 		switch component {
 		case ".git", "vendor", "node_modules", "build", "dist", "target", ".next":

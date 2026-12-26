@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 // Scope contains exact repository-relative files and path-qualified declarations.
@@ -79,7 +81,8 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 	if initial.identity != r.identity || initial.commit != r.commit || initial.git != r.git {
 		return report, ErrChanged
 	}
-	cache := factCache{tx: tx, project: project, repository: r.identity, ids: map[string]int64{}, report: &report}
+	rootID := privacy.PathID(r.root)
+	cache := factCache{tx: tx, project: project, repository: privacy.PathID(r.identity), ids: map[string]int64{}, report: &report}
 	snapshot, base, err := baseSnapshot(ctx, r, &cache)
 	if err != nil {
 		return report, err
@@ -93,10 +96,10 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 	report.Partial = skipped > 0
 	if _, err = tx.ExecContext(ctx, `INSERT INTO code_worktrees(project,root,repository,snapshot_id,generation)
  VALUES($1,$2,$3,$4,1) ON CONFLICT(project,root) DO UPDATE SET repository=EXCLUDED.repository,
- snapshot_id=EXCLUDED.snapshot_id,generation=code_worktrees.generation+1,updated_at=now()`, project, r.root, r.identity, snapshot); err != nil {
+ snapshot_id=EXCLUDED.snapshot_id,generation=code_worktrees.generation+1,updated_at=now()`, project, rootID, cache.repository, snapshot); err != nil {
 		return report, err
 	}
-	old, err := loadFiles(ctx, tx, project, r.root)
+	old, err := loadFiles(ctx, tx, project, rootID)
 	if err != nil {
 		return report, err
 	}
@@ -124,7 +127,7 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 			report.Deleted++
 		}
 		if !exists {
-			if _, err = tx.ExecContext(ctx, `DELETE FROM code_files WHERE project=$1 AND root=$2 AND path=$3`, project, r.root, name); err != nil {
+			if _, err = tx.ExecContext(ctx, `DELETE FROM code_files WHERE project=$1 AND root=$2 AND path=$3`, project, rootID, name); err != nil {
 				return report, err
 			}
 		}
@@ -139,13 +142,13 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO code_files(project,root,path,directory,fact_id,overlay,deleted)
  VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(project,root,path) DO UPDATE SET directory=EXCLUDED.directory,
- fact_id=EXCLUDED.fact_id,overlay=EXCLUDED.overlay,deleted=EXCLUDED.deleted`, project, r.root, name, path.Dir(name), factID, value.overlay, value.deleted); err != nil {
+ fact_id=EXCLUDED.fact_id,overlay=EXCLUDED.overlay,deleted=EXCLUDED.deleted`, project, rootID, name, path.Dir(name), factID, value.overlay, value.deleted); err != nil {
 			return report, err
 		}
 		report.Updated++
 	}
 	if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM code_files p JOIN code_facts f ON f.id=p.fact_id
- WHERE p.project=$1 AND p.root=$2 AND NOT p.deleted AND f.language='go' AND (f.facts->>'partial')::boolean`, project, r.root).Scan(&report.ParseErrors); err != nil {
+ WHERE p.project=$1 AND p.root=$2 AND NOT p.deleted AND f.language='go' AND (f.facts->>'partial')::boolean`, project, rootID).Scan(&report.ParseErrors); err != nil {
 		return report, err
 	}
 	report.Partial = report.Partial || report.ParseErrors > 0
@@ -169,7 +172,7 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 	if final.identity != r.identity || final.commit != r.commit || final.git != r.git {
 		return report, ErrChanged
 	}
-	if err = tx.QueryRowContext(ctx, `SELECT generation FROM code_worktrees WHERE project=$1 AND root=$2`, project, r.root).Scan(&report.Generation); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT generation FROM code_worktrees WHERE project=$1 AND root=$2`, project, rootID).Scan(&report.Generation); err != nil {
 		return report, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -248,28 +251,43 @@ func baseSnapshot(ctx context.Context, r repository, c *factCache) (any, map[str
 		return nil, base, nil
 	}
 	var id int64
-	err := c.tx.QueryRowContext(ctx, `SELECT id FROM code_snapshots WHERE project=$1 AND repository=$2 AND commit_hash=$3`, c.project, r.identity, r.commit).Scan(&id)
-	if err == nil {
-		rows, err := c.tx.QueryContext(ctx, `SELECT path,fact_id FROM code_base_files WHERE snapshot_id=$1`, id)
+	err := c.tx.QueryRowContext(ctx, `SELECT id FROM code_snapshots WHERE project=$1 AND repository=$2 AND commit_hash=$3`, c.project, c.repository, r.commit).Scan(&id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		if err = c.tx.QueryRowContext(ctx, `INSERT INTO code_snapshots(project,repository,commit_hash) VALUES($1,$2,$3) RETURNING id`, c.project, c.repository, r.commit).Scan(&id); err != nil {
+			return nil, nil, err
+		}
+	case err != nil:
+		return nil, nil, err
+	default:
+		rows, err := c.tx.QueryContext(ctx, `SELECT b.path,b.fact_id,f.parser_version FROM code_base_files b JOIN code_facts f ON f.id=b.fact_id WHERE b.snapshot_id=$1`, id)
 		if err != nil {
 			return nil, nil, err
 		}
 		defer rows.Close()
+		stale := false
 		for rows.Next() {
-			var name string
+			var name, version string
 			var factID int64
-			if err := rows.Scan(&name, &factID); err != nil {
+			if err := rows.Scan(&name, &factID, &version); err != nil {
 				return nil, nil, err
+			}
+			if version != parserVersion || ignored(name) {
+				stale = true
 			}
 			base[name] = factID
 		}
-		return id, base, rows.Err()
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return nil, nil, err
-	}
-	if err = c.tx.QueryRowContext(ctx, `INSERT INTO code_snapshots(project,repository,commit_hash) VALUES($1,$2,$3) RETURNING id`, c.project, r.identity, r.commit).Scan(&id); err != nil {
-		return nil, nil, err
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
+		if !stale {
+			return id, base, nil
+		}
+		// The repository lock covers all worktrees that share this derived snapshot.
+		if _, err = c.tx.ExecContext(ctx, `DELETE FROM code_base_files WHERE snapshot_id=$1`, id); err != nil {
+			return nil, nil, err
+		}
+		clear(base)
 	}
 	listing, err := git(ctx, r.root, "ls-tree", "-r", "-z", "-l", r.commit)
 	if err != nil {

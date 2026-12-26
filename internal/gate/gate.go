@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/beastgotfried/witherdb/internal/hooks"
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 const (
@@ -31,8 +32,13 @@ func Digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(
 
 func Redact(s string, limit int) string {
 	s = strings.TrimSpace(strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), ""))
+	if limit <= 0 {
+		return ""
+	}
 	if sensitive.MatchString(s) {
-		return "[redacted]"
+		s = "[redacted]"
+	} else {
+		s = privacy.Mask(s)
 	}
 	if len(s) > limit {
 		s = s[:limit]
@@ -44,7 +50,7 @@ func Redact(s string, limit int) string {
 }
 
 func ErrorSignature(s string) string {
-	return Digest([]byte(strings.Join(strings.Fields(noise.ReplaceAllString(s, " ")), " ")))
+	return Digest([]byte(strings.Join(strings.Fields(noise.ReplaceAllString(Redact(s, 512), " ")), " ")))
 }
 
 // Shell whitespace, quoting, and case can change the action. Never collapse them for an exact match.

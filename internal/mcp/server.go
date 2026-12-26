@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"io"
 	"time"
+
+	"github.com/beastgotfried/witherdb/internal/gate"
 )
 
 const protocolVersion = "2024-11-05"
@@ -116,7 +118,7 @@ func (s *Server) handle(ctx context.Context, data []byte) *response {
 				text = `{"decision":"allow","degraded":true,"reason":"GATE_UNAVAILABLE"}`
 				success = true
 			} else {
-				text = callErr.Error()
+				text = gate.Redact(callErr.Error(), 1024)
 			}
 		}
 		res.Result = map[string]any{"isError": !success, "content": []map[string]string{{"type": "text", "text": text}}}

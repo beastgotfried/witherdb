@@ -14,6 +14,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/gate"
 	"github.com/beastgotfried/witherdb/internal/hooks"
 	"github.com/beastgotfried/witherdb/internal/postgres"
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 const receiptPrefix = "failure:"
@@ -125,7 +126,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		var before []byte
 		err = tx.QueryRowContext(ctx, `SELECT payload->'dependencies' FROM event_log WHERE project_id=$1 AND branch=$2 AND event_type='pre_tool'
    AND payload->>'attempt'=$3 AND payload->>'action_fp'=$4 AND worktree_path=$5 AND host=$6 AND occurred_at>clock_timestamp()-interval '24 hours'
-   ORDER BY occurred_at DESC LIMIT 1`, p.ID, p.Branch, q.EventID, fp, p.Root, q.Host).Scan(&before)
+   ORDER BY occurred_at DESC LIMIT 1`, p.ID, p.Branch, q.EventID, fp, p.worktreeID(), q.Host).Scan(&before)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return Recorded{}, err
 		}
@@ -198,7 +199,7 @@ func event(ctx context.Context, tx *sql.Tx, p Project, q Request, id, kind, tier
 	if len(data) > 60000 {
 		return errors.New("event too large")
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO event_log(project_id,branch,event_id,event_type,host,session_id,worktree_path,payload,retention) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, p.ID, p.Branch, id, kind, gate.Redact(q.Host, 64), gate.Redact(q.SessionID, 256), p.Root, data, tier)
+	_, err = tx.ExecContext(ctx, `INSERT INTO event_log(project_id,branch,event_id,event_type,host,session_id,worktree_path,payload,retention) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, p.ID, p.Branch, id, kind, gate.Redact(q.Host, 64), gate.Redact(q.SessionID, 256), p.worktreeID(), data, tier)
 	return err
 }
 
@@ -215,6 +216,7 @@ func (s *Service) receipt(ctx context.Context, p Project, fp string) (gate.Recei
 	}
 	rec := gate.Receipt{ID: m.Source, Files: m.Files}
 	err = s.DB.QueryRowContext(ctx, `SELECT primary_target,evidence FROM failure_receipts WHERE project_id=$1 AND event_id=$2 AND action_fp=$3`, p.ID, m.Source, fp).Scan(&rec.Primary, &rec.Evidence)
+	rec.Evidence = gate.Redact(rec.Evidence, 512)
 	return rec, err
 }
 
@@ -269,7 +271,7 @@ func (s *Service) check(ctx context.Context, p Project, q Request) (hooks.Respon
 			return Unavailable(), nil
 		}
 		if decision.Decision == hooks.HardBlock && q.Observed && q.Host != "exec" {
-			err := tx.QueryRowContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3 AND receipt_id=$4 AND expires_at>clock_timestamp() RETURNING reason`, p.ID, p.Branch, p.Root, rec.ID).Scan(&q.Override)
+			err := tx.QueryRowContext(ctx, `DELETE FROM hook_overrides WHERE project_id=$1 AND branch=$2 AND worktree_path=$3 AND receipt_id=$4 AND expires_at>clock_timestamp() RETURNING reason`, p.ID, p.Branch, p.worktreeID(), rec.ID).Scan(&q.Override)
 			if err == nil {
 				decision.Decision = hooks.Allow
 				decision.Reason = "one-time override"
@@ -289,6 +291,7 @@ func (s *Service) check(ctx context.Context, p Project, q Request) (hooks.Respon
 			tier = "ephemeral"
 		}
 	}
+	decision.ReceiptID = privacy.Mask(decision.ReceiptID)
 	if err := event(ctx, tx, p, q, randomID(), kind, tier, map[string]any{"action_fp": fp, "attempt": q.EventID, "dependencies": files, "receipt_id": decision.ReceiptID, "decision": decision.Decision, "override_reason": gate.Redact(q.Override, 512)}); err != nil {
 		return hooks.Response{}, err
 	}

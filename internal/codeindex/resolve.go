@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 const maxImportFiles = 256
@@ -83,7 +85,7 @@ func lookup(ctx context.Context, tx *sql.Tx, project, root, name string) (stored
 	var data []byte
 	err := tx.QueryRowContext(ctx, `SELECT p.path,f.content_hash,f.language,f.facts FROM code_files p
  JOIN code_facts f ON f.id=p.fact_id WHERE p.project=$1 AND p.root=$2 AND p.path=$3
- AND NOT p.deleted AND f.parser_version=$4`, project, root, name, parserVersion).Scan(&f.name, &f.hash, &f.lang, &data)
+ AND NOT p.deleted AND f.parser_version=$4`, project, privacy.PathID(root), name, parserVersion).Scan(&f.name, &f.hash, &f.lang, &data)
 	if err != nil {
 		return f, err
 	}
@@ -278,7 +280,7 @@ func moduleFor(ctx context.Context, tx *sql.Tx, project, root, filePath string, 
 func importFiles(ctx context.Context, tx *sql.Tx, project, root, dir string, budget *readBudget) ([]string, bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT p.path,f.content_hash,f.language,f.facts FROM code_files p
  JOIN code_facts f ON f.id=p.fact_id WHERE p.project=$1 AND p.root=$2 AND p.directory=$3
- AND NOT p.deleted AND f.language='go' AND f.parser_version=$4 ORDER BY p.path LIMIT $5`, project, root, dir, parserVersion, maxImportFiles+1)
+ AND NOT p.deleted AND f.language='go' AND f.parser_version=$4 ORDER BY p.path LIMIT $5`, project, privacy.PathID(root), dir, parserVersion, maxImportFiles+1)
 	if err != nil {
 		return nil, false, err
 	}

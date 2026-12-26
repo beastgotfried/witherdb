@@ -11,6 +11,7 @@ import (
 
 	"github.com/beastgotfried/witherdb/internal/gate"
 	"github.com/beastgotfried/witherdb/internal/postgres"
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 type Project struct {
@@ -76,13 +77,15 @@ func Locate(ctx context.Context, cwd, branch string) (Project, error) {
 	return Project{ID: gate.Digest([]byte(repo)), Root: root, Repo: repo, Dir: dir, Branch: branch}, nil
 }
 
+func (p Project) worktreeID() string { return privacy.PathID(p.Root) }
+
 func (p Project) Register(ctx context.Context, db *sql.DB) error {
 	return (postgres.Store{DB: db}).Register(ctx, p.ID, p.Repo, p.Root)
 }
 
 func (p Project) Validate(ctx context.Context, db *sql.DB) error {
 	var found bool
-	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM worktrees w JOIN projects p ON p.id=w.project_id WHERE p.id=$1 AND w.path=$2 AND p.repository_path=$3)`, p.ID, p.Root, p.Repo).Scan(&found); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM worktrees w JOIN projects p ON p.id=w.project_id WHERE p.id=$1 AND w.path=$2 AND p.repository_path=$3)`, p.ID, p.worktreeID(), privacy.PathID(p.Repo)).Scan(&found); err != nil {
 		return err
 	}
 	if !found {

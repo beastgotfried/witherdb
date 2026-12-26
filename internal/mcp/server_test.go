@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -41,6 +42,19 @@ func TestUnavailableCheckFailsOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(out.String(), `"isError":true`) || !strings.Contains(out.String(), `degraded`) {
+		t.Fatal(out.String())
+	}
+}
+
+func TestToolErrorsMaskPII(t *testing.T) {
+	server := Server{Call: func(context.Context, string, json.RawMessage) (any, error) {
+		return nil, errors.New("open /home/privatelogin/app for privateperson@example.org")
+	}}
+	var out bytes.Buffer
+	if err := server.ServeStdio(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wither_query","arguments":{"query":"x"}}}`), &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "private") || !strings.Contains(out.String(), "open [HOME]/app for [EMAIL]") {
 		t.Fatal(out.String())
 	}
 }

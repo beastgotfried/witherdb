@@ -15,6 +15,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/cli"
 	"github.com/beastgotfried/witherdb/internal/config"
 	"github.com/beastgotfried/witherdb/internal/daemon"
+	"github.com/beastgotfried/witherdb/internal/gate"
 	"github.com/beastgotfried/witherdb/internal/httpapi"
 	"github.com/beastgotfried/witherdb/internal/integration"
 )
@@ -32,7 +33,7 @@ func main() {
 		if errors.Is(err, cli.ErrBlocked) {
 			os.Exit(2)
 		}
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, gate.Redact(err.Error(), 4096))
 		os.Exit(1)
 	}
 }

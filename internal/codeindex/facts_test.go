@@ -71,6 +71,17 @@ func TestSourceExclusionsAndPathSafety(t *testing.T) {
 	}
 }
 
+func TestPrivateImportAndModule(t *testing.T) {
+	f := extract("go.mod", []byte("module user@example.net/project\n"))
+	if !f.Partial || f.Module != "" {
+		t.Fatal(f)
+	}
+	f = extract("main.go", []byte("package demo\nimport \"user@example.net/project\"\n"))
+	if !f.Partial || len(f.Imports) > 0 {
+		t.Fatal(f)
+	}
+}
+
 func TestModuleAndUnsupportedFacts(t *testing.T) {
 	f := extract("go.mod", []byte("module \"example.org/project\" // local\n\ngo 1.23\n"))
 	if f.Partial || f.Module != "example.org/project" {

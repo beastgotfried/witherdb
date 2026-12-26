@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/beastgotfried/witherdb/internal/privacy"
 )
 
 func TestMigrationsAreOrdered(t *testing.T) {
@@ -51,6 +53,59 @@ func TestApplyConcurrentLegacySchema(t *testing.T) {
 	}
 	if err := Apply(ctx, db); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPrivatePathUpgrade(t *testing.T) {
+	db := isolatedDB(t, false)
+	ctx := context.Background()
+	migrations, err := Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range migrations {
+		if m.Version >= 15 {
+			break
+		}
+		if _, err := db.ExecContext(ctx, m.SQL); err != nil {
+			t.Fatal(m.Name, err)
+		}
+		if _, err := db.ExecContext(ctx, "INSERT INTO schema_migrations(version) VALUES ($1)", m.Version); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const root = "/Users/Élodie/repo"
+	const repo = root + "/.git"
+	_, err = db.ExecContext(ctx, `
+ INSERT INTO repositories(path) VALUES('/Users/Élodie/repo/.git');
+ INSERT INTO projects(id,repository_path) SELECT 'p',path FROM repositories;
+ INSERT INTO worktrees(project_id,path) VALUES ('p','/Users/Élodie/repo');
+ INSERT INTO workflows(project_id,name) VALUES ('p','main');
+ INSERT INTO branches(project_id,name,workflow,fork_seq,head_seq) VALUES('p','main','main',0,0);
+ INSERT INTO agent_sessions(project_id,host,session_id,run_id,worktree_path,branch,lease_id) SELECT 'p','pi','s','s',path,'main','lease' FROM worktrees;
+ INSERT INTO event_log(project_id,branch,event_id,event_type,host,session_id,worktree_path,payload,retention)
+ SELECT 'p','main','event','test','pi','s',path,'{}','protected' FROM worktrees;
+ INSERT INTO protected_events SELECT * FROM event_log;
+ INSERT INTO code_worktrees(project,root,repository) SELECT 'p',w.path,r.path FROM worktrees w CROSS JOIN repositories r;
+ INSERT INTO code_files(project,root,path,directory,overlay,deleted) SELECT project,root,'a.go','.',true,true FROM code_worktrees;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := Apply(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (Store{DB: db}).Register(ctx, "p", repo, root); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM worktrees w JOIN projects p ON w.project_id=p.id
+ JOIN repositories r ON p.repository_path=r.path JOIN agent_sessions s ON w.path=s.worktree_path
+ JOIN event_log e ON e.worktree_path=w.path JOIN protected_events pe ON pe.worktree_path=e.worktree_path
+ JOIN code_worktrees c ON c.root=w.path AND c.repository=r.path JOIN code_files f ON c.root=f.root
+ WHERE w.path=$1 AND r.path=$2`, privacy.PathID(root), privacy.PathID(repo)).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("path references: %d %v", n, err)
 	}
 }
 

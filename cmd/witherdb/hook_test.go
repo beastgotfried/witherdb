@@ -90,7 +90,7 @@ func TestCompiledHooksAndExec(t *testing.T) {
 	write("package test\nfunc Start() {}\n")
 	call := func(phase, id string, code any) string {
 		t.Helper()
-		data, _ := json.Marshal(map[string]any{"session_id": "s", "cwd": project, "tool_use_id": id, "tool_name": "Bash", "tool_input": map[string]any{"command": "go test ./...", "files": []string{"input.go"}}, "tool_response": map[string]any{"exit_code": code}})
+		data, _ := json.Marshal(map[string]any{"session_id": "s", "cwd": project, "tool_use_id": id, "tool_name": "Bash", "tool_input": map[string]any{"command": "go test ./...", "files": []string{"input.go"}}, "tool_response": map[string]any{"exit_code": code, "error": "TS2345 privateperson@example.org at /home/privatelogin/src/input.go:42"}})
 		return invoke(0, string(data), "hook", "claude", phase)
 	}
 	if !strings.Contains(call("pre", "unavailable", nil), "GATE_UNAVAILABLE") {
@@ -104,8 +104,9 @@ func TestCompiledHooksAndExec(t *testing.T) {
 	}
 	call("post", "first", 1)
 	call("post", "first", 1)
-	if !strings.Contains(call("pre", "second", nil), `"permissionDecision":"deny"`) {
-		t.Fatal("missing denial")
+	denial := call("pre", "second", nil)
+	if !strings.Contains(denial, `"permissionDecision":"deny"`) || !strings.Contains(denial, "TS2345 [EMAIL] at [HOME]/src/input.go:42") || strings.Contains(denial, "privateperson") {
+		t.Fatal("missing denial or private data in response", denial)
 	}
 	stats := invoke(0, "", "daemon", "stats")
 	if !strings.Contains(stats, `"hard_blocks":1`) || !strings.Contains(stats, `"observed":2`) {

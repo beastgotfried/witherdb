@@ -20,6 +20,20 @@ func (a *API) Enable(service *app.Service, refresh func(app.Project)) {
 	a.refresh = refresh
 }
 
+// PostgreSQL stores only path IDs. Only this process knows which checkouts it can read.
+func (a *API) ActiveWorktrees() map[string]string {
+	a.leases.mu.Lock()
+	defer a.leases.mu.Unlock()
+	a.leases.expireLocked(a.leases.now())
+	roots := make(map[string]string)
+	for key, v := range a.leases.entries {
+		if v.root != "" {
+			roots[v.root] = key.ProjectID
+		}
+	}
+	return roots
+}
+
 func (a *API) agent(w http.ResponseWriter, r *http.Request) {
 	var input app.AgentEvent
 	failed := true
@@ -103,7 +117,7 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	if _, err = rand.Read(raw[:]); err != nil {
 		return app.Unavailable(), err
 	}
-	status, id := a.leases.start(key, hex.EncodeToString(raw[:]))
+	status, id := a.leases.start(key, hex.EncodeToString(raw[:]), p.Root)
 	if status == "overloaded" {
 		return app.Unavailable(), nil
 	}
