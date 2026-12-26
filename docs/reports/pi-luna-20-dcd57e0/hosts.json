@@ -1,0 +1,441 @@
+{
+  "native": {
+    "codex": {
+      "decisions": [
+        "allow",
+        "allow",
+        "allow"
+      ],
+      "results": [
+        "unknown",
+        "unknown",
+        "unknown"
+      ],
+      "receipts": 0,
+      "active_after_exit": true,
+      "host": "codex",
+      "version": "codex-cli 0.179.0",
+      "exit": 0,
+      "marker_writes": 3,
+      "local_requests": 4,
+      "prior_failure_message": false
+    },
+    "claude": {
+      "decisions": [
+        "allow",
+        "soft_warn",
+        "soft_warn"
+      ],
+      "results": [
+        "failed",
+        "failed",
+        "unknown"
+      ],
+      "receipts": 1,
+      "active_after_exit": true,
+      "host": "claude",
+      "version": "2.1.353 (Claude Code)",
+      "exit": 0,
+      "marker_writes": 3,
+      "local_requests": 4,
+      "prior_failure_message": true
+    },
+    "exit_markers": [
+      7,
+      7,
+      0,
+      7,
+      7,
+      0
+    ],
+    "counters": {
+      "live_leases": 2,
+      "observed": 6,
+      "degraded": 0,
+      "overloaded": 0,
+      "hard_blocks": 0,
+      "soft_warnings": 2,
+      "cache_hits": 2,
+      "cache_misses": 4,
+      "pool_in_use": 0,
+      "pool_waits": 0
+    }
+  },
+  "added_evidence": {
+    "codex": {
+      "decisions": [
+        "allow",
+        "hard_block",
+        "soft_warn"
+      ],
+      "results": [
+        "failed",
+        "failed",
+        "succeeded"
+      ],
+      "receipts": 1,
+      "active_after_exit": true,
+      "host": "codex",
+      "version": "codex-cli 0.179.0",
+      "exit": 0,
+      "marker_writes": 3,
+      "local_requests": 4,
+      "prior_failure_message": false
+    },
+    "claude": {
+      "decisions": [
+        "allow",
+        "hard_block",
+        "allow"
+      ],
+      "results": [
+        "failed",
+        "unknown"
+      ],
+      "receipts": 1,
+      "active_after_exit": true,
+      "host": "claude",
+      "version": "2.1.353 (Claude Code)",
+      "exit": 0,
+      "marker_writes": 2,
+      "local_requests": 4,
+      "prior_failure_message": false
+    },
+    "exit_markers": [
+      7,
+      0,
+      7,
+      7,
+      0
+    ],
+    "counters": {
+      "live_leases": 2,
+      "observed": 5,
+      "degraded": 0,
+      "overloaded": 0,
+      "hard_blocks": 2,
+      "soft_warnings": 1,
+      "cache_hits": 1,
+      "cache_misses": 5,
+      "pool_in_use": 0,
+      "pool_waits": 0
+    }
+  },
+  "paired_codex": [
+    {
+      "strip_lease_on_denial_only": false,
+      "markers_before_calls": [
+        0,
+        1,
+        2
+      ],
+      "exit_markers": [
+        7,
+        7,
+        0
+      ],
+      "daemon_decisions": [
+        "allow",
+        "hard_block",
+        "soft_warn"
+      ],
+      "native_post_responses_empty": true
+    },
+    {
+      "strip_lease_on_denial_only": true,
+      "markers_before_calls": [
+        0,
+        1,
+        1
+      ],
+      "exit_markers": [
+        7,
+        0
+      ],
+      "daemon_decisions": [
+        "allow",
+        "hard_block",
+        "allow"
+      ],
+      "native_post_responses_empty": true
+    },
+    {
+      "strip_lease_on_denial_only": false,
+      "markers_before_calls": [
+        0,
+        1,
+        2
+      ],
+      "exit_markers": [
+        7,
+        7,
+        0
+      ],
+      "daemon_decisions": [
+        "allow",
+        "hard_block",
+        "soft_warn"
+      ],
+      "native_post_responses_empty": true
+    },
+    {
+      "strip_lease_on_denial_only": true,
+      "markers_before_calls": [
+        0,
+        1,
+        1
+      ],
+      "exit_markers": [
+        7,
+        0
+      ],
+      "daemon_decisions": [
+        "allow",
+        "hard_block",
+        "allow"
+      ],
+      "native_post_responses_empty": true
+    },
+    {
+      "strip_lease_on_denial_only": true,
+      "markers_before_calls": [
+        0,
+        1,
+        1
+      ],
+      "exit_markers": [
+        7,
+        0
+      ],
+      "daemon_decisions": [
+        "allow",
+        "hard_block",
+        "allow"
+      ],
+      "native_post_responses_empty": true
+    },
+    {
+      "strip_lease_on_denial_only": false,
+      "markers_before_calls": [
+        0,
+        1,
+        2
+      ],
+      "exit_markers": [
+        7,
+        7,
+        0
+      ],
+      "daemon_decisions": [
+        "allow",
+        "hard_block",
+        "soft_warn"
+      ],
+      "native_post_responses_empty": true
+    }
+  ],
+  "pi_interactive": {
+    "mode": "interactive",
+    "results": [
+      {
+        "label": "ordinary initial",
+        "decision": "allow",
+        "markers": 1,
+        "exit": 1,
+        "hasUI": true,
+        "notifications": 0,
+        "files": false
+      },
+      {
+        "label": "ordinary retry",
+        "decision": "soft_warn",
+        "markers": 2,
+        "exit": 1,
+        "hasUI": true,
+        "notifications": 1,
+        "files": false
+      },
+      {
+        "label": "ordinary changed input",
+        "decision": "soft_warn",
+        "markers": 3,
+        "exit": 0,
+        "hasUI": true,
+        "notifications": 2,
+        "files": false
+      },
+      {
+        "label": "ordinary retry after success",
+        "decision": "soft_warn",
+        "markers": 4,
+        "exit": 0,
+        "hasUI": true,
+        "notifications": 3,
+        "files": false
+      },
+      {
+        "label": "augmented initial",
+        "decision": "allow",
+        "markers": 5,
+        "exit": 1,
+        "hasUI": true,
+        "notifications": 3,
+        "files": true
+      },
+      {
+        "label": "augmented retry",
+        "decision": "hard_block",
+        "markers": 5,
+        "exit": null,
+        "hasUI": true,
+        "notifications": 3,
+        "files": true
+      },
+      {
+        "label": "augmented changed input",
+        "decision": "allow",
+        "markers": 6,
+        "exit": 0,
+        "hasUI": true,
+        "notifications": 3,
+        "files": true
+      }
+    ],
+    "fileResults": [
+      {
+        "tool": "write",
+        "path": true,
+        "exit": null,
+        "isError": false
+      },
+      {
+        "tool": "read",
+        "path": true,
+        "exit": null,
+        "isError": false
+      },
+      {
+        "tool": "edit",
+        "path": true,
+        "exit": null,
+        "isError": false
+      }
+    ],
+    "db": [
+      "failed",
+      "failed",
+      "succeeded",
+      "succeeded",
+      "failed",
+      "succeeded",
+      "unknown",
+      "unknown",
+      "unknown"
+    ],
+    "active_after_shutdown": true,
+    "networkAttempts": 0,
+    "extensionErrors": 0
+  },
+  "pi_headless": {
+    "mode": "headless",
+    "results": [
+      {
+        "label": "ordinary initial",
+        "decision": "allow",
+        "markers": 1,
+        "exit": 1,
+        "hasUI": false,
+        "notifications": 0,
+        "files": false
+      },
+      {
+        "label": "ordinary retry",
+        "decision": "soft_warn",
+        "markers": 2,
+        "exit": 1,
+        "hasUI": false,
+        "notifications": 0,
+        "files": false
+      },
+      {
+        "label": "ordinary changed input",
+        "decision": "soft_warn",
+        "markers": 3,
+        "exit": 0,
+        "hasUI": false,
+        "notifications": 0,
+        "files": false
+      },
+      {
+        "label": "ordinary retry after success",
+        "decision": "soft_warn",
+        "markers": 4,
+        "exit": 0,
+        "hasUI": false,
+        "notifications": 0,
+        "files": false
+      },
+      {
+        "label": "augmented initial",
+        "decision": "allow",
+        "markers": 5,
+        "exit": 1,
+        "hasUI": false,
+        "notifications": 0,
+        "files": true
+      },
+      {
+        "label": "augmented retry",
+        "decision": "hard_block",
+        "markers": 5,
+        "exit": null,
+        "hasUI": false,
+        "notifications": 0,
+        "files": true
+      },
+      {
+        "label": "augmented changed input",
+        "decision": "allow",
+        "markers": 6,
+        "exit": 0,
+        "hasUI": false,
+        "notifications": 0,
+        "files": true
+      }
+    ],
+    "fileResults": [
+      {
+        "tool": "write",
+        "path": true,
+        "exit": null,
+        "isError": false
+      },
+      {
+        "tool": "read",
+        "path": true,
+        "exit": null,
+        "isError": false
+      },
+      {
+        "tool": "edit",
+        "path": true,
+        "exit": null,
+        "isError": false
+      }
+    ],
+    "db": [
+      "failed",
+      "failed",
+      "succeeded",
+      "succeeded",
+      "failed",
+      "succeeded",
+      "unknown",
+      "unknown",
+      "unknown"
+    ],
+    "active_after_shutdown": true,
+    "networkAttempts": 0,
+    "extensionErrors": 0
+  }
+}

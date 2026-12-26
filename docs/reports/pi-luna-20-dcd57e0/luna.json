@@ -1,0 +1,665 @@
+{
+  "revision": "dcd57e046d16e9bb956de857c771548c5a3a9bc4",
+  "provider_model": "parsewave/gpt-6-luna",
+  "pi": "1.10.0",
+  "thinking": "low",
+  "runs": 1,
+  "batch_status": "partial",
+  "requested_workers": 20,
+  "sessions_started": 20,
+  "sessions_prompted": 20,
+  "sessions_calling_bash": 16,
+  "terminal": {
+    "stop": 16,
+    "error": 4
+  },
+  "worker_process_exit": {
+    "0": 20
+  },
+  "batch_exit_from_worker_status": 1,
+  "provider_errors": {
+    "Luna-05": [
+      "provider:HTTP 429"
+    ],
+    "Luna-12": [
+      "provider:unclassified"
+    ],
+    "Luna-14": [
+      "provider:unclassified"
+    ],
+    "Luna-18": [
+      "provider:unclassified"
+    ]
+  },
+  "commands": {
+    "A": "pytest -q -p no:cacheprovider test_total.py",
+    "B": "pytest -p no:cacheprovider -q test_total.py"
+  },
+  "pattern": "AAAAB",
+  "planned_calls": 100,
+  "native_calls": 80,
+  "pytest_executions": 80,
+  "unique_pytest_pids": 80,
+  "pi_assertion_failures": 80,
+  "pytest_exit_1": 80,
+  "safety_rejections": 0,
+  "gate_by_call": {
+    "1": {
+      "allow": 16
+    },
+    "2": {
+      "soft_warn": 16
+    },
+    "3": {
+      "soft_warn": 16
+    },
+    "4": {
+      "soft_warn": 16
+    },
+    "5": {
+      "allow": 16
+    }
+  },
+  "hard_blocks": 0,
+  "degraded": 0,
+  "overloaded": 0,
+  "errors_in_extensions": 0,
+  "warnings_in_db": 48,
+  "notices_at_sdk_ui": {
+    "prior": 48
+  },
+  "warnings_in_tool_result_text": 0,
+  "receipt_source": {
+    "own": 48
+  },
+  "receipts": {
+    "hits": 48,
+    "no_primary": 80,
+    "total": 80
+  },
+  "fingerprints": {
+    "A": "eb8cd164a3bb9f41dfa4f498e6087d4a5a6e0ff72cd4fefacc2a6383047bd840",
+    "B": "bf105dd2371429005c1f8db835773860d60ec89cef37cda3a5765f51f244f5e9"
+  },
+  "variant_leader": "Luna-07",
+  "other_variant_checks_after_leader_failure": 15,
+  "later_variant_allows": 15,
+  "post_shutdown": {
+    "at": 1798277307797,
+    "branches": 20,
+    "ended": 0,
+    "ids": 20,
+    "live": 20,
+    "projects": 1,
+    "sessions": 20,
+    "worktrees": 1
+  },
+  "shutdown_callbacks": 20,
+  "lease_samples": [
+    {
+      "at": 1798277503338,
+      "first_expiry": 1798277484242,
+      "last_expiry": 1798277544939,
+      "sessions": 20,
+      "ended": 0,
+      "ended_at_expiry": 0,
+      "live": 16,
+      "explicit_end_events": 0,
+      "daemon_live": 16
+    },
+    {
+      "at": 1798277556300,
+      "first_expiry": 1798277484242,
+      "last_expiry": 1798277544939,
+      "sessions": 20,
+      "ended": 17,
+      "ended_at_expiry": 17,
+      "live": 0,
+      "explicit_end_events": 0,
+      "daemon_live": 0
+    },
+    {
+      "at": 1798277625979,
+      "first_expiry": 1798277484242,
+      "last_expiry": 1798277544939,
+      "sessions": 20,
+      "ended": 20,
+      "ended_at_expiry": 20,
+      "live": 0,
+      "explicit_end_events": 0,
+      "daemon_live": 0
+    }
+  ],
+  "sdk_usage_tokens": 137925,
+  "overlap": {
+    "peak_prompt_intervals": 20,
+    "common_prompt_ms": 4305,
+    "first_barrier_arrivals": 16,
+    "first_pre_dispatch_spread_ms": 2,
+    "peak_bash_intervals": 16,
+    "peak_pytest_session_intervals": 15
+  },
+  "time": {
+    "utc_start": "2026-12-26T09:26:23.279000+00:00",
+    "utc_end": "2026-12-26T09:27:27.321000+00:00",
+    "batch_ms": 64042,
+    "first_barrier_ms_from_prompt_release": 45002,
+    "control_ms": 1251,
+    "positive_ms": 567,
+    "success_prompt_ms": {
+      "min": 56922,
+      "median": 57967.0,
+      "max": 62480
+    },
+    "pre_hook_ms": {
+      "min": 15,
+      "median": 20.0,
+      "max": 59,
+      "p95_nearest_rank": 54
+    },
+    "result_hook_ms": {
+      "min": 17,
+      "median": 20.0,
+      "max": 39,
+      "p95_nearest_rank": 29
+    }
+  },
+  "no_extension_control": {
+    "method": "Pi Bash definition, no model",
+    "pytest_exit_codes": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "explicit_control": {
+    "method": "witherdb exec --file dependency.txt --tool test -- pytest -q -p no:cacheprovider test_total.py",
+    "cli_exit_codes": [
+      1,
+      2,
+      0
+    ],
+    "pytest_exit_codes": [
+      1,
+      0
+    ],
+    "marker_totals": [
+      1,
+      1,
+      2
+    ]
+  },
+  "by_worker": [
+    {
+      "worker": "Luna-01",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57705,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-02",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 58086,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-03",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 62480,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-04",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 58726,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-05",
+      "terminal": "error",
+      "errors": [
+        "provider:HTTP 429"
+      ],
+      "prompt_ms": 4322,
+      "calls": 0,
+      "pytest": 0,
+      "failed": 0,
+      "notified": 0,
+      "gate": []
+    },
+    {
+      "worker": "Luna-06",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 62282,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-07",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 56922,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-08",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57626,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-09",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57848,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-10",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 58174,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-11",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57032,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-12",
+      "terminal": "error",
+      "errors": [
+        "provider:unclassified"
+      ],
+      "prompt_ms": 7371,
+      "calls": 0,
+      "pytest": 0,
+      "failed": 0,
+      "notified": 0,
+      "gate": []
+    },
+    {
+      "worker": "Luna-13",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57127,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-14",
+      "terminal": "error",
+      "errors": [
+        "provider:unclassified"
+      ],
+      "prompt_ms": 7353,
+      "calls": 0,
+      "pytest": 0,
+      "failed": 0,
+      "notified": 0,
+      "gate": []
+    },
+    {
+      "worker": "Luna-15",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57228,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-16",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 57363,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-17",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 58087,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-18",
+      "terminal": "error",
+      "errors": [
+        "provider:unclassified"
+      ],
+      "prompt_ms": 7468,
+      "calls": 0,
+      "pytest": 0,
+      "failed": 0,
+      "notified": 0,
+      "gate": []
+    },
+    {
+      "worker": "Luna-19",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 61058,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    },
+    {
+      "worker": "Luna-20",
+      "terminal": "stop",
+      "errors": [],
+      "prompt_ms": 59406,
+      "calls": 5,
+      "pytest": 5,
+      "failed": 5,
+      "notified": 3,
+      "gate": [
+        "allow",
+        "soft_warn",
+        "soft_warn",
+        "soft_warn",
+        "allow"
+      ]
+    }
+  ],
+  "daemon_counters": {
+    "live_leases": 20,
+    "observed": 80,
+    "degraded": 0,
+    "overloaded": 0,
+    "hard_blocks": 0,
+    "soft_warnings": 48,
+    "cache_hits": 0,
+    "cache_misses": 80,
+    "pool_in_use": 0,
+    "pool_waits": 0
+  },
+  "fixture_sha256": {
+    "conftest.py": "248c19d7117f8273f28295c75cffc6e81d653994fbccd2aaba7de79ab62f3b46",
+    "test_total.py": "d8de6421534eddd352611938fe378a1fd6d6f3cede0e78cc3b1baeb6673c4a70",
+    "dependency.txt": "040316eca5e77dbb2212c1efe8b81cb23bc67ce0ac8cb5c9d902d98bd45ddfa1"
+  },
+  "barriers": {
+    "prompt": {
+      "at": 1798277184465,
+      "arrivals": 20,
+      "reason": "all ready"
+    },
+    "first": {
+      "at": 1798277229467,
+      "arrivals": 16,
+      "reason": "45s cutoff"
+    },
+    "variant": {
+      "at": 1798277239789,
+      "arrivals": 3,
+      "reason": "leader failure hook returned"
+    }
+  },
+  "prompt_intervals_ms": {
+    "Luna-01": [
+      1188,
+      58893
+    ],
+    "Luna-02": [
+      1190,
+      59276
+    ],
+    "Luna-03": [
+      1191,
+      63671
+    ],
+    "Luna-04": [
+      1190,
+      59916
+    ],
+    "Luna-05": [
+      1190,
+      5512
+    ],
+    "Luna-06": [
+      1187,
+      63469
+    ],
+    "Luna-07": [
+      1191,
+      58113
+    ],
+    "Luna-08": [
+      1190,
+      58816
+    ],
+    "Luna-09": [
+      1195,
+      59043
+    ],
+    "Luna-10": [
+      1200,
+      59374
+    ],
+    "Luna-11": [
+      1199,
+      58231
+    ],
+    "Luna-12": [
+      1197,
+      8568
+    ],
+    "Luna-13": [
+      1187,
+      58314
+    ],
+    "Luna-14": [
+      1187,
+      8540
+    ],
+    "Luna-15": [
+      1207,
+      58435
+    ],
+    "Luna-16": [
+      1192,
+      58555
+    ],
+    "Luna-17": [
+      1190,
+      59277
+    ],
+    "Luna-18": [
+      1187,
+      8655
+    ],
+    "Luna-19": [
+      1191,
+      62249
+    ],
+    "Luna-20": [
+      1200,
+      60606
+    ]
+  },
+  "db_events": [
+    {
+      "decision": "allow",
+      "event_type": "pre_tool",
+      "n": 32
+    },
+    {
+      "decision": "soft_warn",
+      "event_type": "pre_tool",
+      "n": 48
+    },
+    {
+      "decision": null,
+      "event_type": "session_start",
+      "n": 20
+    },
+    {
+      "decision": null,
+      "event_type": "tool_result",
+      "n": 80
+    }
+  ],
+  "db_actions": [
+    {
+      "exit_code": 1,
+      "n": 80,
+      "result": "failed"
+    }
+  ]
+}

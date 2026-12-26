@@ -1,0 +1,566 @@
+{
+  "setup": {
+    "migration": 15,
+    "init_runs": 2,
+    "worktrees": 2,
+    "concurrent_starts": 8,
+    "daemon_addresses": 1,
+    "no_auth_status": 401
+  },
+  "installers": {
+    "temporary_config_round_trips": [
+      "pi",
+      "claude",
+      "codex",
+      "grok",
+      "cursor",
+      "windsurf",
+      "devin",
+      "opencode",
+      "gemini"
+    ],
+    "opencode_v2": "refused"
+  },
+  "memory": {
+    "private_sibling": true,
+    "historical_cutoff": true,
+    "verified_only": true,
+    "conflicts": [
+      "collision"
+    ],
+    "linked_parses": [
+      2,
+      0,
+      1
+    ],
+    "stale_fallback": true,
+    "pii_absent": true
+  },
+  "exec": {
+    "initial_plus_three_retries": 4,
+    "initial_marker_writes": 1,
+    "unrelated_change": "block",
+    "secondary_change": "warn and run",
+    "primary_change": "run",
+    "restored_primary": "block",
+    "one_shot_override": true,
+    "same_state_success_resolved": true,
+    "missing_files": "warn and run",
+    "plain_string_check": "allow",
+    "argv_check": "hard_block",
+    "all_marker_writes": 8
+  },
+  "trust": {
+    "unobserved_receipt": false,
+    "duplicate": true,
+    "event_id_collision": "rejected",
+    "unauthenticated_review": "refused"
+  },
+  "pi_protocol": {
+    "first": "allow",
+    "exact": "block",
+    "variant": "allow",
+    "missing": "warn",
+    "sibling": "allow",
+    "override_allowed": 1,
+    "override_blocked": 7,
+    "malformed": "degraded",
+    "oversize": "degraded"
+  },
+  "mcp": {
+    "called": [
+      "wither_check_action",
+      "wither_drop",
+      "wither_fork",
+      "wither_merge",
+      "wither_put",
+      "wither_query",
+      "wither_record_dead_end",
+      "wither_report_warn_outcome",
+      "wither_stats"
+    ],
+    "ambiguous_session": "refused",
+    "self_verification": "refused",
+    "bound_to_correct_branch": true
+  },
+  "lease": {
+    "still_active_after_tokenless_end": true,
+    "immediate_merge_after_tokenless_end": "refused",
+    "stale_token": "ignored",
+    "correct_token": "closed",
+    "explicit_merge": "ok",
+    "next_run_after_promotion": "block"
+  },
+  "restart": {
+    "daemon_down": "degraded",
+    "receipt_survives": true,
+    "old_end_ignored": true
+  },
+  "stall": {
+    "clients": 48,
+    "degraded": 48,
+    "overload_delta": 16,
+    "degraded_counter_delta": 32,
+    "recovery": "block"
+  },
+  "postgres_outage": {
+    "hook": "degraded",
+    "mcp": "degraded",
+    "cli": "degraded",
+    "real_child_executes": true,
+    "missing_attempts": 2,
+    "recovered_without_daemon_restart": true
+  },
+  "retention": {
+    "dry_events": 2,
+    "archived": 1,
+    "applied_events": 2,
+    "second_apply_events": 0
+  },
+  "final_state": {
+    "sessions": 3,
+    "active": 1,
+    "attempts": 10,
+    "receipt_rows": 7,
+    "bound_receipts": 5,
+    "private_paths": 0,
+    "pii_leaks": 0,
+    "legacy_events": 0,
+    "archived": 1,
+    "orphan_receipts": 0,
+    "feedback": 2
+  },
+  "unbound_success": {
+    "decisions": [
+      "allow",
+      "warn",
+      "warn",
+      "warn"
+    ],
+    "results": [
+      "failed",
+      "failed",
+      "succeeded",
+      "succeeded"
+    ],
+    "receipt_still_visible": true
+  },
+  "classification": {
+    "pytest -q": [
+      "allow",
+      "warn"
+    ],
+    "python -m pytest": [
+      "allow",
+      "allow"
+    ],
+    "go test ./... && echo done": [
+      "allow",
+      "allow"
+    ],
+    "go build .": [
+      "allow",
+      "warn"
+    ],
+    "go vet ./...": [
+      "allow",
+      "warn"
+    ],
+    "make test": [
+      "allow",
+      "allow"
+    ],
+    "npm test": [
+      "allow",
+      "warn"
+    ],
+    "cat README.md": [
+      "allow",
+      "allow"
+    ],
+    "git status": [
+      "allow",
+      "allow"
+    ]
+  },
+  "ambiguous_mcp_gate": {
+    "decision": "allow",
+    "degraded": true
+  },
+  "async_ast": {
+    "initial": true,
+    "stale_scope_partial": true,
+    "updated_after_file_hook": true
+  },
+  "nested_branches": {
+    "linked_child_auto_registered": true,
+    "read_parent_snapshot": true,
+    "sibling_private": true,
+    "verified_two_level_merge": true,
+    "token_supplied": true
+  },
+  "delayed_start": {
+    "reopened": true,
+    "same_branch": true
+  },
+  "post_after_denial": {
+    "before": "block",
+    "after_unpaired_failure": "warn"
+  },
+  "change_during_execution": {
+    "retry": "warn"
+  },
+  "primary_order": {
+    "sent": [
+      "go.mod",
+      "auth.go"
+    ],
+    "stored_primary": "auth.go",
+    "first_supplied_file_changed": "warn"
+  },
+  "bm25": {
+    "ordered": [
+      "one",
+      "two"
+    ],
+    "path_only": [
+      "one"
+    ],
+    "path_plus_nonmatching_symbol": [
+      "one"
+    ]
+  },
+  "cli_branch_scope": {
+    "unscoped": "allow",
+    "explicit": "hard_block"
+  },
+  "fabricated_fields": {
+    "pi": [
+      "allow",
+      "hard_block"
+    ],
+    "claude": [
+      "allow",
+      "hard_block"
+    ],
+    "codex": [
+      "allow",
+      "hard_block"
+    ],
+    "cursor": [
+      "allow",
+      "hard_block"
+    ],
+    "grok": [
+      "allow",
+      "hard_block"
+    ],
+    "gemini": [
+      "allow",
+      "hard_block"
+    ],
+    "devin": [
+      "allow",
+      "hard_block"
+    ],
+    "opencode": [
+      "allow",
+      "hard_block"
+    ],
+    "windsurf": [
+      "allow",
+      "hard_block"
+    ]
+  },
+  "legacy_hooks": {
+    "pre": [
+      200,
+      {
+        "decision": "allow",
+        "reason": "policy unavailable",
+        "degraded": true
+      }
+    ],
+    "post": [
+      202,
+      {
+        "status": "observed"
+      }
+    ],
+    "attempt_delta": 0
+  },
+  "serve": {
+    "pre": [
+      200,
+      {
+        "decision": "allow",
+        "reason": "policy unavailable",
+        "degraded": true
+      }
+    ],
+    "agent_status": 404
+  },
+  "missing_id": {
+    "attempts": 2,
+    "receipts": 2,
+    "retry": "warn"
+  },
+  "no_session": {
+    "decision": "degraded"
+  },
+  "cross_checks": {
+    "project_isolation": true,
+    "superseded_note_suppressed": true,
+    "stable_ties": true,
+    "duplicate_term_invariant": true,
+    "credential_note_refused": true,
+    "privacy_redacted": true,
+    "unbound_check_on_bound_receipt": {
+      "cli": "hard_block",
+      "hook": "warn",
+      "mcp": "hard_block"
+    },
+    "unsafe_path_not_blocked": true
+  },
+  "partial-scope": [
+    {
+      "files": [
+        "test_total.py"
+      ],
+      "retry": "hard_block",
+      "executions_after_change": 0,
+      "independent_exit": 0
+    },
+    {
+      "files": [
+        "test_total.py",
+        "dependency.txt"
+      ],
+      "retry": "soft_warn",
+      "executions_after_change": 1,
+      "independent_exit": 0
+    },
+    {
+      "files": [
+        "dependency.txt",
+        "test_total.py"
+      ],
+      "retry": "allow",
+      "executions_after_change": 1,
+      "independent_exit": 0
+    }
+  ],
+  "binding": {
+    "only_session_auto_scope": true,
+    "cli_defaults_main": true,
+    "explicit_env_overridden": true,
+    "after_close_env_honored": true,
+    "bare_pytest_receipt_text": "test host reported exit code 1 ",
+    "pytest_query_matches": 0
+  },
+  "same-branch": {
+    "pre_before_any_outcome": {
+      "allow": 20
+    },
+    "pre_after_outcomes": {
+      "block": 20
+    },
+    "attempts": 20,
+    "receipts": 20,
+    "stats": {
+      "live_leases": 1,
+      "observed": 20,
+      "degraded": 0,
+      "overloaded": 0,
+      "hard_blocks": 20,
+      "soft_warnings": 0,
+      "cache_hits": 38,
+      "cache_misses": 2,
+      "pool_in_use": 0,
+      "pool_waits": 0
+    },
+    "path_in_command_only": [
+      "warn",
+      "warn"
+    ]
+  },
+  "top_level_tests": {
+    "app": [
+      "TestHistoricalMetadataStaysPrivate",
+      "TestHistoricalPIIIsMaskedOnRead",
+      "TestHostSession",
+      "TestObservationIsNotProof",
+      "TestPrivateEvidenceAndMemory",
+      "TestPrivateWorktree",
+      "TestProjectOutputMasksPrivateDirectories",
+      "TestQueryCacheRechecksWorktreeAndBranch",
+      "TestRejectNeedsTrustedReviewer",
+      "TestRunExpiryAndRecovery",
+      "TestTypedFailureWithoutExitCreatesReceipt",
+      "TestUnknownEndDoesNotCloseActiveSession",
+      "TestUnstableDependencyCannotBlock",
+      "TestWorkflow"
+    ],
+    "cleanup": [
+      "TestASTFailureReportsCommittedRetention",
+      "TestASTGCReferencesAndSingleConnection",
+      "TestBusyAndLockTimeout",
+      "TestCollisionRollsBackBeforeDrop",
+      "TestCopyFailureRollsBackActionRemoval",
+      "TestDroppedVersionsAndLimits",
+      "TestPartitionBoundsAndCurrentDays",
+      "TestRetentionPreservesEvidenceAndDryRun",
+      "TestUnreferencedActionsAndDerivedRows",
+      "TestValidation"
+    ],
+    "cli": [
+      "TestBranchEnvironmentAndOverride",
+      "TestCallerAndOutputErrors",
+      "TestCancelledExecDoesNotStartOrCall",
+      "TestCheckDecisions",
+      "TestExecBlockDoesNotRunOrRecord",
+      "TestExecCancellationStillRecords",
+      "TestExecFailOpenAndRecordFailures",
+      "TestExecHelperProcess",
+      "TestExecPreservesArgumentsStreamsAndExitCode",
+      "TestExecRecordingDoesNotReplaceChildFailure",
+      "TestExecSignalStatus",
+      "TestExecSpawnFailureDoesNotRecordOrEchoArguments",
+      "TestHelpDoesNotCall",
+      "TestOperationRequests",
+      "TestValidationBeforeCalling"
+    ],
+    "codeindex": [
+      "TestConcurrentReconciliationAndGC",
+      "TestDeclarationKeywordsAndDuplicateNames",
+      "TestExtractPositionsReceiversAndAmbiguity",
+      "TestFallbackAndDirectImportFreshness",
+      "TestFilesystemRaceRollsBackPublication",
+      "TestGCPreservesReferencedBaseThenReclaimsOldSnapshot",
+      "TestGeneratedMarkerMustPrecedePackage",
+      "TestImportMembershipAndNestedModuleFallback",
+      "TestModuleAndUnsupportedFacts",
+      "TestNonGitAndGarbageCollection",
+      "TestOffsetUsesBytesAndHalfOpenRanges",
+      "TestPrivateImportAndModule",
+      "TestReadBudgetRejectsChangedObservations",
+      "TestRenamesDeletesIgnoredAndUntracked",
+      "TestRepositoryDiscoveryIgnoresGitEnvironmentOverrides",
+      "TestResolveBudgetFallsBackWithoutParsing",
+      "TestScopeJSONKeys",
+      "TestSourceExclusionsAndPathSafety",
+      "TestSyncRebuildsPrivateBase",
+      "TestSyncResolveLinkedWorktreesAndFreshness"
+    ],
+    "config": [
+      "TestDatabaseURLComesFromEnvironment",
+      "TestInitCreatesDefaultConfig",
+      "TestInitPreservesLocalConfig",
+      "TestLoadMissingConfigReturnsDefaults"
+    ],
+    "daemon": [
+      "TestCanceledLaunchReapsChild",
+      "TestCleanupPreservesReplacementDiscovery",
+      "TestControlRefusesRedirectsAndHasDeadline",
+      "TestOwnerLockAcrossProcessesAndCrash",
+      "TestPrivateRuntimeAndDiscoveryValidation",
+      "TestRunLifecycleAndAuthentication",
+      "TestStaleAddressDoesNotAuthenticateAnotherService",
+      "TestStaleDiscoveryIsReplaced",
+      "TestStartBootstrapContentionHasDeadline",
+      "TestStartWaitsForInitializingOwner",
+      "TestStopCleansOnlyAbandonedRuntimeFiles",
+      "TestStopDoesNotTrustStaleRecordWhileLockHeld"
+    ],
+    "gate": [
+      "TestExactActionAndRedaction",
+      "TestGateAcrossWorktrees",
+      "TestRedactBeforeTruncation",
+      "TestRedactPII"
+    ],
+    "hooks": [
+      "TestParseEvent",
+      "TestParseEventRejectsInvalidJSON"
+    ],
+    "httpapi": [
+      "TestAuthenticatedRoutesAndSessionLifecycle",
+      "TestConcurrentSessionRetriesReuseLease",
+      "TestHealthz",
+      "TestPostToolObservesEvent",
+      "TestPostToolValidationAndSize",
+      "TestPreToolAllowsValidEvent",
+      "TestPreToolFailsOpenOnInvalidEvent",
+      "TestPreToolSaturationFailsOpen",
+      "TestReconciliationUsesOnlyLiveLocalRoots",
+      "TestSessionCapacityAndValidation",
+      "TestSessionIdentitySeparatesAgentsAndWorktrees",
+      "TestSessionsExpireAndOldEndCannotCloseReplacement",
+      "TestStandaloneDoesNotExposeDaemonRoutes"
+    ],
+    "integration": [
+      "TestBinaryUpgrade",
+      "TestCLIRejectsInvalidOptionsAndVersions",
+      "TestCanonicalActionsAndExplicitPaths",
+      "TestCanonicalScalarAndArrayArguments",
+      "TestDecodeNativePayloads",
+      "TestDecodeRejectsUnsupportedAndMalformed",
+      "TestDryUninstallAndMissingDirectoryDoNotWrite",
+      "TestGeneratedPluginsExerciseNativeContract",
+      "TestGrokDiscoveryCannotLoadInstallerSidecars",
+      "TestInstallRoundTripEveryHost",
+      "TestInterruptedConflictAndDryRunPreserveFiles",
+      "TestNoInventedStatusOrIdentity",
+      "TestPreserveConfigPermissionsAndLaterEdits",
+      "TestPreserveEmptyConfigFields",
+      "TestRecoverInterruptedTransaction",
+      "TestRefuseMalformedOrUnownedConfig",
+      "TestRefuseModifiedOwnedHooksAndSymlinks",
+      "TestRespondPreservesHostControls",
+      "TestRespondWriterFailure",
+      "TestShellCommandUsesAbsoluteBinaryWithoutEvaluation",
+      "TestUninstallDoesNotRecreateDeletedConfig"
+    ],
+    "mcp": [
+      "TestServeStdioInitializeAndTools",
+      "TestToolErrorsMaskPII",
+      "TestToolRouting",
+      "TestUnavailableCheckFailsOpen",
+      "TestUnavailableQueryRemainsError"
+    ],
+    "postgres": [
+      "TestApplyConcurrentLegacySchema",
+      "TestAtomicThreeWayMerge",
+      "TestCandidatesSnapshotStatisticsAndScope",
+      "TestConcurrentForkAndWrite",
+      "TestConcurrentMergeAndParentWrite",
+      "TestConnectionErrorsSuppressCredentials",
+      "TestDurablePostingsUseOnlyText",
+      "TestLineageAfterAncestorMerge",
+      "TestMigrationFailureRollsBackSchema",
+      "TestMigrationLockCancellation",
+      "TestMigrationsAreOrdered",
+      "TestNestedMergeAndNoUnverifiedFallback",
+      "TestNestedSnapshotsAndDrop",
+      "TestPrivatePathUpgrade",
+      "TestPublicJSON",
+      "TestPutTxAfterForeignKeyEventInsert",
+      "TestPutTxRollbackAndEmptyValues",
+      "TestRegisterAndIsolation",
+      "TestValidateMemory"
+    ],
+    "search": [
+      "ExampleIndex_Query",
+      "TestQueryRanksExactCodeTerm",
+      "TestQueryTieBreaksByID",
+      "TestTokenizeCodeIdentifiers",
+      "TestVisibleCorpus"
+    ],
+    "witherdb": [
+      "TestCompiledDaemonLifecycle",
+      "TestCompiledHooksAndExec",
+      "TestDaemonCommandUsage",
+      "TestRunRejectsUnknownCommand",
+      "TestRunUsesDefaultServeCommand"
+    ]
+  }
+}
