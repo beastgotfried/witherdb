@@ -103,12 +103,14 @@ type Stats struct {
 	CacheMisses uint64 `json:"cache_misses"`
 	PoolBusy    int    `json:"pool_in_use"`
 	PoolWaits   int64  `json:"pool_waits"`
+	PiWaits     uint64 `json:"pi_waits"`
 }
 
 func (a *API) Stats() Stats {
 	v := Stats{LiveLeases: a.leases.live(), Observed: a.observed.Load(), Overload: a.overload.Load(), Degraded: a.degraded.Load(), Denied: a.denied.Load(), Warnings: a.warnings.Load()}
 	if a.service != nil {
 		v.CacheHits, v.CacheMisses = a.service.CacheStats()
+		v.PiWaits = a.service.PiWaits()
 		db := a.service.DB.Stats()
 		v.PoolBusy = db.InUse
 		v.PoolWaits = db.WaitCount

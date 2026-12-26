@@ -32,6 +32,7 @@ function failureIndicators(event) {
 export default function (pi) {
   let active;
   const create = (ctx) => ({ id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd,
+    started: Math.max(Date.now(), (active?.started ?? 0) + 1),
     lease: undefined, leaseSequence: 0, sequence: 0, closing: false,
     pending: new Set(), tools: new Map(), results: new Set() });
   const state = (ctx) => {
@@ -40,7 +41,7 @@ export default function (pi) {
     return active.id === id && active.cwd === ctx.cwd ? active : undefined;
   };
   const payload = (event, st) => ({
-    session_id: st.id, cwd: st.cwd,
+    session_id: st.id, cwd: st.cwd, pi_started: st.started,
     toolName: event.toolName, toolCallId: event.toolCallId, input: event.input,
     isError: event.isError,
     structuredContent: { exit_code: event.structuredContent?.exit_code, exitCode: event.structuredContent?.exitCode },
@@ -70,7 +71,7 @@ export default function (pi) {
   const notify = (ctx, text) => { if (text && ctx.hasUI) ctx.ui.notify(text, "warning"); };
   pi.on("session_start", async (event, ctx) => {
     const st = active = create(ctx);
-    await request(st, "start", { session_id: st.id, cwd: st.cwd });
+    await request(st, "start", { session_id: st.id, cwd: st.cwd, pi_started: st.started });
   });
   pi.on("session_shutdown", async (event, ctx) => {
     const st = active;
@@ -79,7 +80,7 @@ export default function (pi) {
     st.closing = true;
     // Capture this generation before awaiting; a replacement owns a new state.
     await Promise.all(st.pending);
-    if (st.lease) await invoke("end", { session_id: st.id, cwd: st.cwd, lease_id: st.lease });
+    if (st.lease) await invoke("end", { session_id: st.id, cwd: st.cwd, pi_started: st.started, lease_id: st.lease });
     st.tools.clear();
     st.results.clear();
   });

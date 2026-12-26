@@ -56,6 +56,10 @@ func Snapshot(ctx context.Context, root, dir string) (string, error) {
 }
 
 func snapshot(ctx context.Context, root, dir string, budget limits) (string, error) {
+	return capture(ctx, root, dir, budget, nil)
+}
+
+func capture(ctx context.Context, root, dir string, budget limits, sources map[string]string) (string, error) {
 	if !filepath.IsAbs(root) || len(root) > 4096 || len(dir) > 4096 || strings.ContainsAny(root+dir, "\x00\r\n") || !filepath.IsLocal(dir) {
 		return "", ErrUnknown
 	}
@@ -83,6 +87,9 @@ func snapshot(ctx context.Context, root, dir string, budget limits) (string, err
 			return "", ErrUnknown
 		}
 		s := scan{ctx: ctx, budget: budget, digest: sha256.New(), dir: filepath.ToSlash(filepath.Clean(dir)), buffer: make([]byte, 32<<10)}
+		if pass == 0 {
+			s.sources = sources
+		}
 		writeString(s.digest, "pi-local-worktree-v1")
 		err = s.walk(f, ".", 0)
 		f.Close()
@@ -112,16 +119,18 @@ func snapshot(ctx context.Context, root, dir string, budget limits) (string, err
 }
 
 type scan struct {
-	ctx      context.Context
-	budget   limits
-	digest   hash.Hash
-	dir      string
-	foundDir bool
-	entries  int
-	bytes    int64
-	buffer   []byte
-	acl      []byte
-	stamps   []os.FileInfo
+	ctx         context.Context
+	budget      limits
+	digest      hash.Hash
+	dir         string
+	foundDir    bool
+	entries     int
+	bytes       int64
+	buffer      []byte
+	acl         []byte
+	stamps      []os.FileInfo
+	sources     map[string]string
+	sourceBytes int
 }
 
 func (s *scan) walk(f *os.File, name string, depth int) error {
@@ -155,6 +164,18 @@ func (s *scan) walk(f *os.File, name string, depth int) error {
 			return ErrBudget
 		}
 		writeUint(s.digest, uint64(before.Size()))
+		var source *strings.Builder
+		if s.sources != nil {
+			if pytestConfig(filepath.Base(name)) {
+				return ErrUnknown
+			}
+			if strings.HasSuffix(strings.ToLower(name), ".py") {
+				if len(s.sources) >= 64 || before.Size() > 65536 {
+					return ErrBudget
+				}
+				source = new(strings.Builder)
+			}
+		}
 		var size int64
 		for {
 			if err := s.ctx.Err(); err != nil {
@@ -167,6 +188,13 @@ func (s *scan) walk(f *os.File, name string, depth int) error {
 				return ErrChanged
 			}
 			s.digest.Write(s.buffer[:n])
+			if source != nil {
+				s.sourceBytes += n
+				if s.sourceBytes > 256<<10 {
+					return ErrBudget
+				}
+				source.Write(s.buffer[:n])
+			}
 			if err == io.EOF {
 				break
 			}
@@ -176,6 +204,9 @@ func (s *scan) walk(f *os.File, name string, depth int) error {
 		}
 		if size != before.Size() {
 			return ErrChanged
+		}
+		if source != nil {
+			s.sources[name] = source.String()
 		}
 	}
 	after, err := f.Stat()

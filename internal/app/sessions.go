@@ -96,7 +96,7 @@ func (s *Service) authorize(ctx context.Context, p Project, q Request) (any, err
 	if reason == "" || reason == "[redacted]" {
 		return nil, errors.New("provide a non-sensitive override reason")
 	}
-	if _, err := s.byID(ctx, p, q.ReceiptID); err != nil {
+	if _, err := s.byID(ctx, p, q.ReceiptID); err != nil && !s.piOverrideVisible(ctx, p, q.ReceiptID) {
 		return nil, err
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)

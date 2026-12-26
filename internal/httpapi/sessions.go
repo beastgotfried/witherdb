@@ -32,6 +32,7 @@ type lease struct {
 	id      string
 	root    string
 	expires time.Time
+	started int64
 }
 
 type leaseRegistry struct {
@@ -41,11 +42,18 @@ type leaseRegistry struct {
 }
 
 func (r *leaseRegistry) start(key sessionIdentity, id, root string) (string, string) {
+	return r.startGeneration(key, id, root, 0)
+}
+
+func (r *leaseRegistry) startGeneration(key sessionIdentity, id, root string, started int64) (string, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
 	current, exists := r.entries[key]
-	if exists && now.Before(current.expires) {
+	if exists && started < current.started {
+		return "stale", ""
+	}
+	if exists && started == current.started && now.Before(current.expires) {
 		if root != "" {
 			current.root = root
 		}
@@ -53,13 +61,13 @@ func (r *leaseRegistry) start(key sessionIdentity, id, root string) (string, str
 		r.entries[key] = current
 		return "reused", current.id
 	}
-	if len(r.entries) >= maxLeases {
+	if !exists && len(r.entries) >= maxLeases {
 		r.expireLocked(now)
 		if len(r.entries) >= maxLeases {
 			return "overloaded", ""
 		}
 	}
-	r.entries[key] = lease{id: id, root: root, expires: now.Add(leaseTTL)}
+	r.entries[key] = lease{id: id, root: root, expires: now.Add(leaseTTL), started: started}
 	return "started", id
 }
 

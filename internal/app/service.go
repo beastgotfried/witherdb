@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/beastgotfried/witherdb/internal/codeindex"
@@ -20,6 +21,9 @@ type Service struct {
 	postgres.Store
 	receipts cache[gate.Receipt]
 	queries  cache[ranking]
+	verdicts cache[piVerdict]
+	flights  piFlights
+	waited   atomic.Uint64
 }
 
 type Request struct {
@@ -51,6 +55,8 @@ type Request struct {
 	SessionID string            `json:"-"`
 	Failed    bool              `json:"-"`
 	Snapshot  map[string]string `json:"-"`
+	succeeded bool
+	pi        *piEvidence
 }
 
 func New(db *sql.DB) *Service { return &Service{Store: postgres.Store{DB: db}} }

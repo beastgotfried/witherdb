@@ -164,7 +164,7 @@ func TestRunExpiryAndRecovery(t *testing.T) {
 	if err := s.ExpireRuns(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RenewRun(ctx, run, "old"); ok || err != nil {
+	if ok, err := s.RenewRun(ctx, run, "old", 0); ok || err != nil {
 		t.Fatal("renewed expired lease", err)
 	}
 	restarted := New(s.DB)

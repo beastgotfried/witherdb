@@ -20,10 +20,11 @@ import (
 const receiptPrefix = "failure:"
 
 type Recorded struct {
-	EventID   string `json:"event_id"`
-	Result    string `json:"result"`
-	ReceiptID string `json:"receipt_id,omitempty"`
-	Duplicate bool   `json:"duplicate,omitempty"`
+	EventID    string `json:"event_id"`
+	Result     string `json:"result"`
+	ReceiptID  string `json:"receipt_id,omitempty"`
+	Duplicate  bool   `json:"duplicate,omitempty"`
+	verifiedPi bool
 }
 
 func randomID() string {
@@ -65,6 +66,8 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		}
 	} else if q.Failed {
 		result = "failed"
+	} else if q.succeeded {
+		result = "succeeded"
 	}
 	if rejected {
 		if strings.TrimSpace(q.Evidence) == "" {
@@ -89,7 +92,11 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 	if failure {
 		r.ReceiptID = id
 	}
-	raw, _ := json.Marshal([]any{p.Branch, p.Root, q.Host, q.SessionID, fp, q.Tool, result, q.ExitCode, q.Files, evidence})
+	identity := []any{p.Branch, p.Root, q.Host, q.SessionID, fp, q.Tool, result, q.ExitCode, q.Files, evidence}
+	if q.pi != nil {
+		identity = append(identity, q.pi.exact)
+	}
+	raw, _ := json.Marshal(identity)
 	requestHash := gate.Digest(raw)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -113,6 +120,13 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		}
 		r.Duplicate = true
 		return r, nil
+	}
+	paired := false
+	if q.pi != nil {
+		paired, err = pairPi(ctx, tx, p, q, fp)
+		if err != nil {
+			return Recorded{}, err
+		}
 	}
 	files := q.Snapshot
 	if files == nil && len(q.Files) > 0 {
@@ -150,6 +164,14 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		tier = "protected"
 	}
 	payload := map[string]any{"action_fp": fp, "kind": q.Kind, "result": result, "observed": q.Observed, "exit_code": q.ExitCode, "tool": gate.Redact(q.Tool, 128), "dependencies": files, "evidence": evidence}
+	summary := gate.Redact(q.Tool, 128)
+	if q.pi != nil {
+		summary = q.pi.plan.Summary
+		payload["summary"] = summary
+		payload["failure_class"] = q.pi.class
+		payload["state_fp"] = q.pi.state
+		payload["paired"] = paired
+	}
 	if err := event(ctx, tx, p, q, id, "tool_result", tier, payload); err != nil {
 		return Recorded{}, err
 	}
@@ -158,7 +180,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 			return Recorded{}, err
 		}
 	}
-	if verification && result == "succeeded" {
+	if verification && result == "succeeded" && q.ExitCode != nil {
 		if _, err = tx.ExecContext(ctx, "SELECT 1 FROM projects WHERE id=$1 FOR NO KEY UPDATE", p.ID); err != nil {
 			return Recorded{}, err
 		}
@@ -166,7 +188,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
 			return Recorded{}, lookupErr
 		}
-		if lookupErr == nil && prior.Kind == "FAILURE_RECEIPT" && len(files) > 0 && maps.Equal(prior.Files, files) {
+		if lookupErr == nil && prior.Kind == "FAILURE_RECEIPT" && (len(files) > 0 && maps.Equal(prior.Files, files) || q.pi != nil && paired) {
 			prior.Kind = "RESOLVED"
 			prior.Text = ""
 			prior.Source = id
@@ -180,8 +202,13 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		if _, err := tx.ExecContext(ctx, `INSERT INTO failure_receipts(project_id,event_id,action_fp,error_signature,primary_target,evidence,dependencies) VALUES($1,$2,$3,$4,$5,$6,$7)`, p.ID, id, fp, gate.ErrorSignature(evidence), primary, evidence, deps); err != nil {
 			return Recorded{}, err
 		}
-		m := postgres.Memory{Key: receiptPrefix + fp, Kind: "FAILURE_RECEIPT", Text: gate.Redact(q.Tool, 128) + " " + evidence + " " + strings.Join(q.Files, " "), Verified: true, Files: files, Source: id}
-		if _, err := s.Store.PutTx(ctx, tx, p.ID, p.Branch, m); err != nil {
+		m := postgres.Memory{Key: receiptPrefix + fp, Kind: "FAILURE_RECEIPT", Text: summary + " " + evidence + " " + strings.Join(q.Files, " "), Verified: q.pi == nil || paired && q.strongPiFailure(), Files: files, Source: id}
+		if err := s.putFailure(ctx, tx, p, m); err != nil {
+			return Recorded{}, err
+		}
+	}
+	if q.pi != nil {
+		if err := s.publishPi(ctx, tx, p, q, fp, paired, &r); err != nil {
 			return Recorded{}, err
 		}
 	}
@@ -189,6 +216,23 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		return Recorded{}, err
 	}
 	return r, nil
+}
+
+func (s *Service) putFailure(ctx context.Context, tx *sql.Tx, p Project, m postgres.Memory) error {
+	if !m.Verified {
+		if _, err := tx.ExecContext(ctx, "SELECT 1 FROM projects WHERE id=$1 FOR NO KEY UPDATE", p.ID); err != nil {
+			return err
+		}
+		prior, err := s.LookupTx(ctx, tx, p.ID, p.Branch, m.Key)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err == nil && prior.Verified {
+			return nil
+		}
+	}
+	_, err := s.PutTx(ctx, tx, p.ID, p.Branch, m)
+	return err
 }
 
 func event(ctx context.Context, tx *sql.Tx, p Project, q Request, id, kind, tier string, fields any) error {
@@ -211,7 +255,7 @@ func (s *Service) receipt(ctx context.Context, p Project, fp string) (gate.Recei
 	if err != nil {
 		return gate.Receipt{}, err
 	}
-	if !m.Verified || m.Kind != "FAILURE_RECEIPT" {
+	if m.Kind != "FAILURE_RECEIPT" || !m.Verified && len(m.Files) > 0 {
 		return gate.Receipt{}, nil
 	}
 	rec := gate.Receipt{ID: m.Source, Files: m.Files}

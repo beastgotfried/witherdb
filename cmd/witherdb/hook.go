@@ -14,6 +14,7 @@ import (
 	"github.com/beastgotfried/witherdb/internal/gate"
 	"github.com/beastgotfried/witherdb/internal/hooks"
 	"github.com/beastgotfried/witherdb/internal/integration"
+	"github.com/beastgotfried/witherdb/internal/piscope"
 )
 
 func hook(args []string, in io.Reader, out io.Writer) error {
@@ -31,13 +32,18 @@ func hook(args []string, in io.Reader, out io.Writer) error {
 			e.Evidence = gate.Redact(e.Evidence, 512)
 			dir, _ := daemon.RuntimeDir()
 			leaseID := e.LeaseID
-			if leaseID == "" && phase != "end" && phase != "subend" {
+			if host != "pi" && leaseID == "" && phase != "end" && phase != "subend" {
 				leaseID = loadLease(dir, host, e.SessionID, e.RunID)
 			}
 			event := app.AgentEvent{Host: host, Phase: phase, Parent: os.Getenv("WITHERDB_BRANCH"), LeaseID: leaseID, Event: e}
 			if event.Validate() == nil {
+				if host == "pi" && e.ToolName == "bash" {
+					event.Environment = piscope.Environment(e.Action)
+				}
 				decision = sendHook(event)
-				saveLease(dir, event, decision)
+				if host != "pi" {
+					saveLease(dir, event, decision)
+				}
 			}
 		}
 	}
@@ -79,6 +85,9 @@ func sendHook(event app.AgentEvent) hooks.Response {
 	wait := 3 * time.Second
 	if event.Phase == "pre" {
 		wait = 300 * time.Millisecond
+		if event.Host == "pi" && event.Event.ToolName == "bash" {
+			wait = 2500 * time.Millisecond
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()

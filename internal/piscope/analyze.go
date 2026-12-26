@@ -59,7 +59,13 @@ func Analyze(action string) Plan {
 		default:
 			return p
 		}
-	case "npm", "pnpm", "yarn":
+	case "make":
+		if len(args) == 1 && (args[0] == "test" || args[0] == "build" || args[0] == "lint") {
+			p.Tool, p.Summary = args[0], "make "+args[0]+" target"
+		}
+	case "tsc", "gcc", "g++", "clang", "rustc":
+		p.Tool, p.Summary = "build", name+" build"
+	case "npm", "pnpm", "yarn", "bun":
 		if len(args) > 0 {
 			sub := args[0]
 			if sub == "run" && len(args) > 1 {

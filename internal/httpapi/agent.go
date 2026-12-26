@@ -62,6 +62,9 @@ func (a *API) agent(w http.ResponseWriter, r *http.Request) {
 	wait := 2 * time.Second
 	if input.Phase == "pre" {
 		wait = 250 * time.Millisecond
+		if input.Host == "pi" && input.Event.ToolName == "bash" {
+			wait = 2200 * time.Millisecond
+		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), wait)
 	defer cancel()
@@ -92,7 +95,12 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	stripe := sha256.Sum256([]byte(p.Branch))
 	lock := &a.runs[stripe[0]]
 	lock.Lock()
-	defer lock.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			lock.Unlock()
+		}
+	}()
 	if ctx.Err() != nil {
 		return app.Unavailable(), ctx.Err()
 	}
@@ -103,6 +111,9 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 		a.leases.mu.Lock()
 		current, ok := a.leases.entries[key]
 		a.leases.mu.Unlock()
+		if !ok && input.Host == "pi" {
+			return hooks.Response{Decision: hooks.Allow}, a.service.EndRun(ctx, p, input, input.LeaseID)
+		}
 		if !ok || current.id != input.LeaseID {
 			return hooks.Response{Decision: hooks.Allow}, nil
 		}
@@ -117,13 +128,16 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	if _, err = rand.Read(raw[:]); err != nil {
 		return app.Unavailable(), err
 	}
-	status, id := a.leases.start(key, hex.EncodeToString(raw[:]), p.Root)
+	status, id := a.leases.startGeneration(key, hex.EncodeToString(raw[:]), p.Root, e.PiStarted)
+	if status == "stale" {
+		return app.Unavailable(), nil
+	}
 	if status == "overloaded" {
 		return app.Unavailable(), nil
 	}
 	ready := false
 	if status == "reused" {
-		ready, err = a.service.RenewRun(ctx, p, id)
+		ready, err = a.service.RenewRun(ctx, p, id, e.PiStarted)
 		if err != nil {
 			return app.Unavailable(), err
 		}
@@ -139,6 +153,11 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	}
 	if input.Phase == "start" || input.Phase == "substart" {
 		return hooks.Response{Decision: hooks.Allow, LeaseID: id}, nil
+	}
+	// A waiting Pi pre-hook must not exclude the leader's result on the same lock stripe.
+	if input.Host == "pi" && input.Phase == "pre" && e.ToolName == "bash" {
+		lock.Unlock()
+		locked = false
 	}
 	d, err := a.service.AgentTool(ctx, p, input)
 	if err == nil && !d.Degraded {

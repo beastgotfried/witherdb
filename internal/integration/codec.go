@@ -23,6 +23,7 @@ type Event struct {
 	Failed                                                             bool
 	Succeeded                                                          bool
 	FailureClass                                                       string
+	PiStarted                                                          int64
 }
 
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
@@ -97,6 +98,17 @@ func Decode(name, phase string, input []byte) (Event, error) {
 		}
 		e.CWD = str(args, "cwd")
 	case "pi":
+		if value, ok := m["pi_started"]; ok {
+			n, ok := value.(json.Number)
+			if !ok {
+				return Event{}, fmt.Errorf("invalid Pi start")
+			}
+			started, err := n.Int64()
+			if err != nil || started <= 0 || started > 9007199254740991 {
+				return Event{}, fmt.Errorf("invalid Pi start")
+			}
+			e.PiStarted = started
+		}
 		e.LeaseID = str(m, "lease_id", "leaseId")
 		e.ToolID = str(m, "toolCallId")
 		e.ToolName = str(m, "toolName")

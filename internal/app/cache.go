@@ -124,5 +124,5 @@ func (s *Service) currentReceipt(ctx context.Context, p Project, fp string) (gat
 }
 
 func (s *Service) CacheStats() (uint64, uint64) {
-	return s.receipts.hits.Load() + s.queries.hits.Load(), s.receipts.misses.Load() + s.queries.misses.Load()
+	return s.receipts.hits.Load() + s.queries.hits.Load() + s.verdicts.hits.Load(), s.receipts.misses.Load() + s.queries.misses.Load() + s.verdicts.misses.Load()
 }

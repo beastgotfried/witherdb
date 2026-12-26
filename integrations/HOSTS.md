@@ -166,7 +166,7 @@ Only `hooks.HardBlock` in phase `pre` produces a native denial. Hard blocks on
 post/lifecycle events do not retroactively block execution or end an agent.
 `Allow`, unknown decisions, and `SoftWarn` do not issue host permission grants,
 change tool input, or bypass the host's normal controls. Supported warning
-channels are Claude/Codex/Gemini system messages, Pi notifications, and OpenCode
+channels are Claude/Codex/Gemini system messages, Pi results and notifications, and OpenCode
 host logs. Other adapters continue without a warning payload. A host error is
 handled by the parent CLI; it must call `Respond` with an allow/degraded response
 or otherwise preserve native permissions. Do not translate arbitrary errors to
@@ -216,6 +216,31 @@ Status and dry runs never repair writes. An abandoned `.witherdb-<host>.lock`
 must be removed manually after confirming that no installer is running. Atomic
 renames protect individual writes; this is not a power-loss durability guarantee
 for an entire directory.
+
+## Native Pi 1.10.0 retry checks (schema 16)
+
+Run `witherdb migrate` before the daemon starts. Install the updated extension in the Pi agent directory.
+Pi sends the original Bash arguments. It requires no command wrapper or extra `files` field.
+The extension appends feedback to the tool result, including in headless mode. It preserves structured status.
+Pi sends a session generation and returns the last lease ID at shutdown. SDK clients must await `AgentSessionRuntime.dispose()`.
+Raw `AgentSession.dispose()` alone does not emit the shutdown event.
+
+- Only simple local pytest assertions qualify for a veto. Only independent pytest options can change order.
+- A typed exit code and diagnostic indicators must agree. Pi sends fixed indicator names, not raw test output.
+- A pytest assertion needs matching pre and result evidence. A paired zero exit clears the verdict. Other failures can produce warnings.
+- The daemon checks the project and physical worktree. It also checks the directory, command, executable and hook environment.
+- Two local snapshots must agree at each hook. They include ignored files and caches, but exclude root Git metadata.
+- Each pass checks at most 4,096 entries and 32 MiB. Both passes share 200 ms. Symlinks or incomplete snapshots prevent a veto.
+- A shared verdict lasts at most five minutes. Its event ID controls cache reuse. A private note does not invalidate it.
+- A concurrent caller can wait up to 1.6 seconds for an outcome. A timeout permits execution. An active command alone cannot justify denial.
+- Only a matching verdict can prevent a repeat. Search results and private warnings cannot. An authorized override permits one retry.
+
+These checks require a bounded Python virtual environment on Linux or macOS. The hook includes its interpreter and library tree in the digest.
+The daemon uses isolated `/usr/bin/python3` to parse the captured Python source. It does not import the project.
+Dynamic paths, parent reads, unknown Python code and external pytest configuration prevent a veto. Missing parser support also prevents a veto.
+This is not a sandbox. The checks assume a standard shell, interpreter, standard library and test runner.
+A change after the last snapshot can escape detection. A different environment or a cache write can prevent reuse.
+Use the receipt ID and `witherdb override` on the active branch for an intentional retry.
 
 ## Native host checks at e9f37d1
 

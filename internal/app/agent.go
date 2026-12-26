@@ -16,11 +16,12 @@ import (
 )
 
 type AgentEvent struct {
-	Host    string            `json:"host"`
-	Phase   string            `json:"phase"`
-	Parent  string            `json:"parent_branch"`
-	LeaseID string            `json:"lease_id,omitempty"`
-	Event   integration.Event `json:"event"`
+	Host        string            `json:"host"`
+	Phase       string            `json:"phase"`
+	Parent      string            `json:"parent_branch"`
+	LeaseID     string            `json:"lease_id,omitempty"`
+	Environment string            `json:"environment,omitempty"`
+	Event       integration.Event `json:"event"`
 }
 
 func (a AgentEvent) Validate() error {
@@ -28,6 +29,9 @@ func (a AgentEvent) Validate() error {
 		if len(id) > 256 || strings.TrimSpace(id) == "" || strings.ContainsAny(id, "\r\n\x00") {
 			return errors.New("missing or invalid host identity")
 		}
+	}
+	if a.Environment != "" && !validDigest(a.Environment) {
+		return errors.New("invalid execution environment")
 	}
 	if privacy.Mask(a.Parent) != a.Parent || privacy.Mask(a.Event.ParentID) != a.Event.ParentID {
 		return errors.New("invalid parent identity")
@@ -85,11 +89,15 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 	workflow := p.Branch
 	child := a.Event.SessionID != a.Event.RunID || a.Event.ParentID != ""
 	var priorParent, priorLease string
-	var wasOpen bool
-	err = tx.QueryRowContext(ctx, `SELECT b.parent,s.lease_id,s.ended_at IS NULL AND s.expires_at>clock_timestamp() FROM agent_sessions s JOIN branches b ON b.project_id=s.project_id AND b.name=s.branch
- WHERE s.project_id=$1 AND s.host=$2 AND s.session_id=$3 AND s.run_id=$4 AND s.worktree_path=$5 AND s.branch=$6 AND b.state='ACTIVE' FOR UPDATE OF s`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), p.Branch).Scan(&priorParent, &priorLease, &wasOpen)
+	var wasOpen, explicitEnd bool
+	var started int64
+	err = tx.QueryRowContext(ctx, `SELECT b.parent,s.lease_id,s.ended_at IS NULL AND s.expires_at>clock_timestamp(),s.pi_started,COALESCE(s.ended_at<>s.expires_at,false) FROM agent_sessions s JOIN branches b ON b.project_id=s.project_id AND b.name=s.branch
+ WHERE s.project_id=$1 AND s.host=$2 AND s.session_id=$3 AND s.run_id=$4 AND s.worktree_path=$5 AND s.branch=$6 AND b.state='ACTIVE' FOR UPDATE OF s`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), p.Branch).Scan(&priorParent, &priorLease, &wasOpen, &started, &explicitEnd)
 	switch {
 	case err == nil:
+		if a.Host == "pi" && (a.Event.PiStarted < started || a.Event.PiStarted == started && explicitEnd) {
+			return p, errors.New("stale Pi session generation")
+		}
 		parent = priorParent
 	case !errors.Is(err, sql.ErrNoRows):
 		return p, err
@@ -117,8 +125,8 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 			return p, err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO agent_sessions(project_id,host,session_id,run_id,worktree_path,branch,lease_id) VALUES ($1,$2,$3,$4,$5,$6,$7)
- ON CONFLICT(project_id,host,session_id,run_id,worktree_path) DO UPDATE SET lease_id=excluded.lease_id,expires_at=excluded.expires_at,ended_at=NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), p.Branch, lease)
+	_, err = tx.ExecContext(ctx, `INSERT INTO agent_sessions(project_id,host,session_id,run_id,worktree_path,branch,lease_id,pi_started) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+ ON CONFLICT(project_id,host,session_id,run_id,worktree_path) DO UPDATE SET lease_id=excluded.lease_id,pi_started=excluded.pi_started,expires_at=excluded.expires_at,ended_at=NULL`, p.ID, a.Host, a.Event.SessionID, a.Event.RunID, p.worktreeID(), p.Branch, lease, a.Event.PiStarted)
 	if err != nil {
 		return p, err
 	}
@@ -135,9 +143,9 @@ func (s *Service) BeginRun(ctx context.Context, p Project, a AgentEvent, lease s
 	return p, tx.Commit()
 }
 
-func (s *Service) RenewRun(ctx context.Context, p Project, lease string) (bool, error) {
+func (s *Service) RenewRun(ctx context.Context, p Project, lease string, started int64) (bool, error) {
 	row, err := s.DB.ExecContext(ctx, `UPDATE agent_sessions SET expires_at=clock_timestamp()+interval '5 minutes'
- WHERE project_id=$1 AND branch=$2 AND lease_id=$3 AND ended_at IS NULL AND expires_at>clock_timestamp()`, p.ID, p.Branch, lease)
+ WHERE project_id=$1 AND branch=$2 AND lease_id=$3 AND pi_started=$4 AND ended_at IS NULL AND expires_at>clock_timestamp()`, p.ID, p.Branch, lease, started)
 	if err != nil {
 		return false, err
 	}
@@ -146,6 +154,9 @@ func (s *Service) RenewRun(ctx context.Context, p Project, lease string) (bool, 
 }
 
 func (s *Service) ExpireRuns(ctx context.Context) error {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM pi_verdicts WHERE ctid IN (SELECT ctid FROM pi_verdicts WHERE expires_at<=clock_timestamp() LIMIT 1024 FOR UPDATE SKIP LOCKED)`); err != nil {
+		return err
+	}
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM hook_overrides WHERE ctid IN (SELECT ctid FROM hook_overrides WHERE expires_at<=clock_timestamp() LIMIT 1024 FOR UPDATE SKIP LOCKED)`); err != nil {
 		return err
 	}
@@ -229,8 +240,7 @@ func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks
 		q.Kind = "EDIT"
 	}
 	if e.ToolID != "" {
-		id, _ := json.Marshal([]string{p.ID, p.Branch, p.Root, a.Host, e.ToolID})
-		q.EventID = gate.Digest(id)
+		q.EventID = a.attemptID(p)
 	}
 	for _, path := range e.Files {
 		if !filepath.IsAbs(path) {
@@ -242,6 +252,12 @@ func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks
 			break
 		}
 		q.Files = append(q.Files, rel)
+	}
+	if a.Host == "pi" {
+		q.succeeded = e.Succeeded && !e.Failed
+		if e.ToolName == "bash" {
+			return s.piTool(ctx, p, a, q)
+		}
 	}
 	if a.Phase == "pre" {
 		return s.check(ctx, p, q)
@@ -258,6 +274,14 @@ func (s *Service) AgentTool(ctx context.Context, p Project, a AgentEvent) (hooks
 		return hooks.Response{}, err
 	}
 	return hooks.Response{Decision: hooks.Allow}, nil
+}
+
+func (a AgentEvent) attemptID(p Project) string {
+	id, _ := json.Marshal([]string{p.ID, p.Branch, p.Root, a.Host, a.Event.ToolID})
+	if a.Host == "pi" && a.Event.PiStarted > 0 {
+		id, _ = json.Marshal([]any{p.ID, p.Branch, p.Root, a.Host, a.Event.ToolID, a.Event.PiStarted})
+	}
+	return gate.Digest(id)
 }
 
 func (a AgentEvent) Branch(p Project) string { return a.branch(p, a.Event.RunID) }
