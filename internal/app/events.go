@@ -250,7 +250,11 @@ func event(ctx context.Context, tx *sql.Tx, p Project, q Request, id, kind, tier
 	if len(data) > 60000 {
 		return errors.New("event too large")
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO event_log(project_id,branch,event_id,event_type,host,session_id,worktree_path,payload,retention) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, p.ID, p.Branch, id, kind, gate.Redact(q.Host, 64), gate.Redact(q.SessionID, 256), p.worktreeID(), data, tier)
+	// The last published revision is a trace reference, not a gate input.
+	_, err = tx.ExecContext(ctx, `INSERT INTO event_log(project_id,branch,event_id,event_type,host,session_id,worktree_path,payload,retention)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb || CASE WHEN $5='pi' AND $4 IN ('pre_tool','tool_result') THEN
+ COALESCE((SELECT jsonb_build_object('index_generation',generation) FROM code_revisions WHERE project=$1 AND root=$7 ORDER BY generation DESC LIMIT 1),'{}'::jsonb)
+ ELSE '{}'::jsonb END,$9)`, p.ID, p.Branch, id, kind, gate.Redact(q.Host, 64), gate.Redact(q.SessionID, 256), p.worktreeID(), data, tier)
 	return err
 }
 

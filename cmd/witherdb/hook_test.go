@@ -160,6 +160,47 @@ func TestCompiledHooksAndExec(t *testing.T) {
 	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+".event_log WHERE host='pi' AND event_type='tool_result' AND payload->>'replayed'='true'").Scan(&recovered); err != nil || recovered != 1 {
 		t.Fatal(recovered, err)
 	}
+	pi := func(phase, id string) string {
+		data, _ := json.Marshal(map[string]any{"session_id": "shell-change", "cwd": project, "toolName": "bash", "toolCallId": id, "input": map[string]string{"command": "make test"}, "isError": phase == "failure"})
+		return invoke(0, string(data), "hook", "pi", phase)
+	}
+	if !strings.Contains(pi("start", ""), "lease_id") {
+		t.Fatal("Pi did not start")
+	}
+	waitForSymbol := func(symbol string) {
+		t.Helper()
+		until := time.Now().Add(6 * time.Second)
+		for {
+			scope := invoke(0, "", "index", "scope", "input.go", "--line", "2")
+			if strings.Contains(scope, "input.go:"+symbol) {
+				break
+			}
+			if time.Now().After(until) {
+				t.Fatalf("missing automatic index refresh for %s: %s", symbol, scope)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	waitForSymbol("Changed")
+	write("package test\nfunc ShellChange() {}\n")
+	if !strings.Contains(pi("failure", "write-before-error"), "lease_id") {
+		t.Fatal("Pi did not record result")
+	}
+	waitForSymbol("ShellChange")
+	latest := invoke(0, "", "index", "history", "--limit", "1")
+	if !strings.Contains(latest, `"modified":1`) || strings.Contains(latest, "input.go") {
+		t.Fatal(latest)
+	}
+	var atResult, atRefresh int
+	if err := admin.QueryRowContext(ctx, "SELECT (payload->>'index_generation')::integer,(SELECT max(generation) FROM "+schema+".code_revisions) FROM "+schema+".event_log WHERE host='pi' AND event_type='tool_result' AND session_id='shell-change'").Scan(&atResult, &atRefresh); err != nil || atResult >= atRefresh {
+		t.Fatal("missing history link", atResult, atRefresh, err)
+	}
+	env = append(env, "WITHERDB_HOST=pi", "WITHERDB_SESSION_ID=shell-change")
+	history := invoke(0, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"wither_index_history","arguments":{"limit":1}}}`, "mcp")
+	env = env[:len(env)-2]
+	if !strings.Contains(history, "path_id") || strings.Contains(history, "input.go") {
+		t.Fatal(history)
+	}
 	if runtime.GOOS == "windows" {
 		return
 	}

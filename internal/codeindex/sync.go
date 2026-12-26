@@ -113,7 +113,7 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 		if overlay {
 			report.Overlays++
 		}
-		next[name] = fileRef{id: id, overlay: overlay}
+		next[name] = fileRef{id: id, overlay: overlay, hash: src.hash}
 	}
 	for name := range base {
 		if _, ok := next[name]; !ok {
@@ -175,6 +175,9 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 	if err = tx.QueryRowContext(ctx, `SELECT generation FROM code_worktrees WHERE project=$1 AND root=$2`, project, rootID).Scan(&report.Generation); err != nil {
 		return report, err
 	}
+	if err = publishRevision(ctx, tx, project, rootID, r.commit, report, old, next); err != nil {
+		return report, err
+	}
 	if err = tx.Commit(); err != nil {
 		return report, err
 	}
@@ -182,12 +185,14 @@ func Sync(ctx context.Context, db *sql.DB, project, root string) (Report, error)
 }
 
 type fileRef struct {
+	hash             string
 	id               int64
 	overlay, deleted bool
 }
 
 func loadFiles(ctx context.Context, tx *sql.Tx, project, root string) (map[string]fileRef, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT path,COALESCE(fact_id,0),overlay,deleted FROM code_files WHERE project=$1 AND root=$2`, project, root)
+	rows, err := tx.QueryContext(ctx, `SELECT p.path,COALESCE(p.fact_id,0),p.overlay,p.deleted,COALESCE(f.content_hash,'')
+ FROM code_files p LEFT JOIN code_facts f ON p.fact_id=f.id WHERE p.project=$1 AND p.root=$2`, project, root)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +201,7 @@ func loadFiles(ctx context.Context, tx *sql.Tx, project, root string) (map[strin
 	for rows.Next() {
 		var name string
 		var f fileRef
-		if err := rows.Scan(&name, &f.id, &f.overlay, &f.deleted); err != nil {
+		if err := rows.Scan(&name, &f.id, &f.overlay, &f.deleted, &f.hash); err != nil {
 			return nil, err
 		}
 		out[name] = f

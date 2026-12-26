@@ -165,7 +165,8 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	}
 	if err == nil && input.Phase != "pre" {
 		a.observed.Add(1)
-		if a.refresh != nil && len(e.Files) > 0 {
+		// Bash can create, remove or rename files even on a failed exit.
+		if a.refresh != nil && (len(e.Files) > 0 || input.Host == "pi" && e.ToolName == "bash") {
 			a.refresh(p)
 		}
 	}

@@ -26,13 +26,35 @@ func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 	}
 	service := app.New(db)
 	ctx, stop := context.WithCancel(parent)
-	pending := make(chan app.Project, 256)
-	api.Enable(service, func(p app.Project) {
-		select {
-		case pending <- p:
-		default:
+	pending := newRefreshQueue(1024)
+	api.Enable(service, pending.add)
+	indexed := make(chan struct{})
+	go func() {
+		defer close(indexed)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case root := <-pending.roots:
+				p := pending.take(root)
+				job, cancel := context.WithTimeout(ctx, 90*time.Second)
+				local, err := app.Locate(job, root, "")
+				if err == nil && local.Root == root && local.ID == p.ID {
+					_, err = codeindex.Sync(job, db, p.ID, root)
+				}
+				cancel()
+				if errors.Is(err, codeindex.ErrChanged) {
+					// Active writers can invalidate consecutive scans. Bound retry pressure.
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(250 * time.Millisecond):
+						pending.retry(p)
+					}
+				}
+			}
 		}
-	})
+	}()
 	replayed := make(chan struct{})
 	go func() {
 		defer close(replayed)
@@ -53,9 +75,6 @@ func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		due := make(map[string]app.Project)
-		tick := time.NewTicker(2 * time.Second)
-		defer tick.Stop()
 		maintenance := time.NewTicker(time.Hour)
 		defer maintenance.Stop()
 		watch := time.NewTicker(time.Minute)
@@ -70,34 +89,13 @@ func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 			select {
 			case <-ctx.Done():
 				return
-			case p := <-pending:
-				if len(due) < 256 {
-					due[p.Root] = p
-				}
-			case <-tick.C:
-				for root, p := range due {
-					delete(due, root)
-					job, cancel := context.WithTimeout(ctx, 90*time.Second)
-					_, err := codeindex.Sync(job, db, p.ID, p.Root)
-					cancel()
-					if errors.Is(err, codeindex.ErrChanged) {
-						due[root] = p
-					}
-					break
-				}
 			case <-watch.C:
 				job, cancel := context.WithTimeout(ctx, 2*time.Second)
 				_ = service.ExpireRuns(job)
-				for root, id := range api.ActiveWorktrees() {
-					if len(due) >= 256 || job.Err() != nil {
-						break
-					}
-					local, err := app.Locate(job, root, "")
-					if err == nil && local.ID == id && local.Root == root {
-						due[root] = local
-					}
-				}
 				cancel()
+				for root, id := range api.ActiveWorktrees() {
+					pending.add(app.Project{ID: id, Root: root})
+				}
 			case <-maintenance.C:
 				partition()
 				days, err := strconv.Atoi(os.Getenv("WITHERDB_RETENTION_DAYS"))
@@ -107,7 +105,7 @@ func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 			}
 		}
 	}()
-	return func() { stop(); <-done; <-replayed; _ = db.Close() }
+	return func() { stop(); <-done; <-replayed; <-indexed; _ = db.Close() }
 }
 
 func Send(ctx context.Context, dir string, input app.AgentEvent) (hooks.Response, error) {

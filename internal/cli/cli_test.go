@@ -64,6 +64,7 @@ func TestOperationRequests(t *testing.T) {
 		{[]string{"events", "--limit", "10"}, "events", `{"limit":10}`},
 		{[]string{"receipts"}, "receipts", `{}`},
 		{[]string{"index", "sync"}, "index", `{}`},
+		{[]string{"index", "history", "--limit", "3"}, "index_history", `{"limit":3}`},
 		{[]string{"index", "scope", "a.go", "--line", "7", "--column", "2"}, "scope", `{"files":["a.go"],"line":7,"column":2}`},
 		{[]string{"put", "key", "text"}, "put", `{"key":"key","text":"text"}`},
 		{[]string{"fork", "child"}, "fork", `{"name":"child"}`},

@@ -78,6 +78,7 @@ means `memory list`; use `branch list` to enumerate branches.
 witherdb query 'RefreshToken expired_token' --file auth/token.go \
   --symbol auth.RefreshToken --line 40 --column 5 --limit 10 --as-of 12
 witherdb index sync
+witherdb index history --limit 5
 witherdb index scope auth/token.go --line 40 --column 5
 ```
 
@@ -89,6 +90,13 @@ Columns require a line. Source positions are one-based, with byte columns.
 `index sync` dispatches to `index`. `index scope FILE` dispatches to `scope`,
 sending the positional file as a single-element `files` array and optional
 integer `line` and `column`.
+
+`index history` and MCP `wither_index_history` return the newest worktree revisions first.
+The default limit is 10. The maximum is 100. Each revision has counts and up to 64 hashed path IDs with before and after hashes.
+A missing hash indicates an addition or removal from the index. A rename produces two changes.
+A partial revision can include skipped files. The index omits Git-ignored untracked files. The gate checks inputs separately.
+History represents published snapshots, not each disk write. Concurrent edits can appear in the same revision.
+Pi pre-tool and result events include the most recent published `index_generation` when available. They do not wait for an index refresh.
 
 ## Check and report evidence
 

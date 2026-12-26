@@ -49,6 +49,7 @@ var commands = []command{
 	{"events", "events", "events [--limit N]", nil, []string{"limit"}, nil},
 	{"receipts", "receipts", "receipts", nil, nil, nil},
 	{"index sync", "index", "index sync", nil, nil, nil},
+	{"index history", "index_history", "index history [--limit N]", nil, []string{"limit"}, nil},
 	{"index scope", "scope", "index scope FILE [--line N] [--column N]", []string{"file"}, []string{"line", "column"}, nil},
 	{"exec", "", "exec [--file PATH ...] [--tool test|build|lint] [--override-reason REASON] -- ARGV...", nil, []string{"file", "tool", "override-reason"}, nil},
 }

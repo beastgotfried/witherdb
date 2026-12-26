@@ -166,6 +166,8 @@ func (s *Service) Call(ctx context.Context, p Project, op string, q Request) (an
 		return s.query(ctx, p, q)
 	case "index":
 		return codeindex.Sync(ctx, s.DB, p.ID, p.Root)
+	case "index_history":
+		return codeindex.History(ctx, s.DB, p.ID, p.Root, q.Limit)
 	case "scope":
 		if len(q.Files) != 1 {
 			return nil, errors.New("scope requires one file")

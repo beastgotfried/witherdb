@@ -260,7 +260,7 @@ The system does not parse the entire repository for every subagent.
 ```text
 Edit, shell write, checkout, rebase, or merge
     ↓
-Hook or file watcher detects change
+Hook or periodic scan requests a refresh
     ↓
 Compute file hash
     ↓
@@ -271,10 +271,13 @@ Replace the worktree overlay
 Publish a new code-index version
 ```
 
-The system uses hooks, file watching, and periodic reconciliation.
+A bounded FIFO queue combines pending requests for the same worktree. A change during a scan requests another pass.
+The daemon requests a refresh after Pi Bash results, including failures without file arguments.
+It checks active worktrees every minute for changes outside Pi. The code index does not require a Git commit.
 
-This covers writes that bypass agent tools.
-
+PostgreSQL publishes content changes with the overlay in one transaction. Schema 17 retains up to 100 revisions per worktree.
+A revision records counts and at most 64 hashed relative paths with old and new content hashes. It stores no source text.
+An unchanged scan can advance the generation without a new history row. A failed scan publishes neither.
 AST refresh is asynchronous.
 
 The action gate does not depend on a fresh AST parse.

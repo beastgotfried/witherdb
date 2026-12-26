@@ -328,6 +328,9 @@ func TestConcurrentReconciliationAndGC(t *testing.T) {
 		generations[report.Generation] = true
 		parsed += report.Parsed
 	}
+	if n := count(t, db, `SELECT count(*) FROM code_revisions`); n != 1 {
+		t.Fatalf("concurrent identical snapshots created %d revisions", n)
+	}
 	if len(generations) != 4 || parsed != 3 {
 		t.Fatalf("generations = %v, parsed = %d", generations, parsed)
 	}
@@ -401,7 +404,7 @@ func TestFilesystemRaceRollsBackPublication(t *testing.T) {
 			if err := <-done; err != ErrChanged {
 				t.Fatalf("publication error = %v, want ErrChanged", err)
 			}
-			for _, table := range []string{"code_worktrees", "code_files", "code_facts", "code_snapshots"} {
+			for _, table := range []string{"code_worktrees", "code_files", "code_facts", "code_snapshots", "code_revisions"} {
 				if n := count(t, db, `SELECT count(*) FROM `+table); n != 0 {
 					t.Errorf("%s published %d rows", table, n)
 				}

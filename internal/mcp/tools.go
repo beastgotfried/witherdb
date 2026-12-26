@@ -44,6 +44,7 @@ var tools = []tool{
 	define("merge", "Merge verified records from a direct child. Return conflicts without overwriting them.", "name", "name"),
 	define("drop", "Drop a direct child branch.", "name", "name"),
 	define("stats", "Show scoped project statistics.", ""),
+	define("index_history", "List recent indexed content changes in this worktree. Path IDs and file hashes only.", "limit"),
 }
 
 func parseCall(data json.RawMessage) (string, json.RawMessage, error) {
