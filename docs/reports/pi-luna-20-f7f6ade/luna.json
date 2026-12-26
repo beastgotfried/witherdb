@@ -1,0 +1,500 @@
+{
+  "revision": "f7f6aded27dbfb11dc4b53a2d015f009c25fdf72",
+  "baseline": "dcd57e046d16e9bb956de857c771548c5a3a9bc4",
+  "provider_model": "parsewave/gpt-6-luna",
+  "pi": "1.10.0",
+  "prompt_sha256": "0aebb9a829527ca35681108185371d2cb93396d17c9aacd2aa3fdace8984d70c",
+  "fixture_sha256": {
+    "conftest.py": "248c19d7117f8273f28295c75cffc6e81d653994fbccd2aaba7de79ab62f3b46",
+    "test_total.py": "d8de6421534eddd352611938fe378a1fd6d6f3cede0e78cc3b1baeb6673c4a70",
+    "dependency.txt": "040316eca5e77dbb2212c1efe8b81cb23bc67ce0ac8cb5c9d902d98bd45ddfa1"
+  },
+  "commands": {
+    "A": "pytest -q -p no:cacheprovider test_total.py",
+    "B": "pytest -p no:cacheprovider -q test_total.py"
+  },
+  "workers_requested": 20,
+  "batch_ms": 30828,
+  "barriers": {
+    "prompt": {
+      "ms": 1236,
+      "arrivals": 20,
+      "reason": "all ready"
+    },
+    "first": {
+      "ms": 5502,
+      "arrivals": 20,
+      "reason": "all arrived"
+    },
+    "variant": {
+      "ms": 16849,
+      "arrivals": 1,
+      "reason": "leader native denial"
+    }
+  },
+  "variant_leader": "Luna-09",
+  "planned": 100,
+  "calls": 72,
+  "proposal_key_mismatches": 72,
+  "pytest_pids": 20,
+  "no_extension_exits": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "daemon": {
+    "live_leases": 0,
+    "observed": 20,
+    "degraded": 0,
+    "overloaded": 0,
+    "hard_blocks": 52,
+    "soft_warnings": 0,
+    "cache_hits": 35,
+    "cache_misses": 37,
+    "pool_in_use": 0,
+    "pool_waits": 0,
+    "pi_waits": 0,
+    "pi_replayed": 0,
+    "pi_replay_errors": 0
+  },
+  "database": {
+    "actions": [
+      {
+        "exit_code": 1,
+        "n": 20,
+        "result": "failed"
+      }
+    ],
+    "events": [
+      {
+        "decision": "allow",
+        "event_type": "pre_tool",
+        "n": 20
+      },
+      {
+        "decision": "hard_block",
+        "event_type": "pre_tool",
+        "n": 52
+      },
+      {
+        "decision": null,
+        "event_type": "session_end",
+        "n": 20
+      },
+      {
+        "decision": null,
+        "event_type": "session_start",
+        "n": 20
+      },
+      {
+        "decision": null,
+        "event_type": "tool_result",
+        "n": 20
+      }
+    ],
+    "fp_counts": {
+      "exact_fp": 2,
+      "fp": 1,
+      "state_fp": 20
+    },
+    "receipts": {
+      "hits": 52,
+      "no_primary": 20,
+      "total": 20
+    },
+    "state": {
+      "at": 31162,
+      "branches": 20,
+      "ended": 20,
+      "expired": 0,
+      "explicit_end_events": 20,
+      "ids": 20,
+      "live": 0,
+      "projects": 1,
+      "sessions": 20,
+      "worktrees": 1
+    },
+    "verdicts": {
+      "actions": 1,
+      "assertions": 20,
+      "live": 20,
+      "states": 20,
+      "total": 20
+    }
+  },
+  "workers": [
+    {
+      "worker": "Luna-01",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 7986,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        23140
+      ],
+      "dispose_ms": 23140,
+      "db_end_ms": 23361,
+      "shutdown_ms": 23362
+    },
+    {
+      "worker": "Luna-02",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 8075,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        20137
+      ],
+      "dispose_ms": 20137,
+      "db_end_ms": 20358,
+      "shutdown_ms": 20358
+    },
+    {
+      "worker": "Luna-03",
+      "sequence": "AA",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 3513,
+      "responses": 3,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        23406
+      ],
+      "dispose_ms": 23406,
+      "db_end_ms": 23614,
+      "shutdown_ms": 23615
+    },
+    {
+      "worker": "Luna-04",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 7924,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        20261
+      ],
+      "dispose_ms": 20261,
+      "db_end_ms": 20627,
+      "shutdown_ms": 20627
+    },
+    {
+      "worker": "Luna-05",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 8277,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        22060
+      ],
+      "dispose_ms": 22060,
+      "db_end_ms": 22278,
+      "shutdown_ms": 22278
+    },
+    {
+      "worker": "Luna-06",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 7948,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        24492
+      ],
+      "dispose_ms": 24492,
+      "db_end_ms": 24699,
+      "shutdown_ms": 24700
+    },
+    {
+      "worker": "Luna-07",
+      "sequence": "A",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 2255,
+      "responses": 2,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        21471
+      ],
+      "dispose_ms": 21471,
+      "db_end_ms": 21701,
+      "shutdown_ms": 21702
+    },
+    {
+      "worker": "Luna-08",
+      "sequence": "AAAA",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 6697,
+      "responses": 5,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        30263
+      ],
+      "dispose_ms": 30263,
+      "db_end_ms": 30510,
+      "shutdown_ms": 30511
+    },
+    {
+      "worker": "Luna-09",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 7879,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        18540
+      ],
+      "dispose_ms": 18540,
+      "db_end_ms": 19229,
+      "shutdown_ms": 19229
+    },
+    {
+      "worker": "Luna-10",
+      "sequence": "AA",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 3487,
+      "responses": 3,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        20423
+      ],
+      "dispose_ms": 20423,
+      "db_end_ms": 20801,
+      "shutdown_ms": 20801
+    },
+    {
+      "worker": "Luna-11",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 7989,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1237,
+        22187
+      ],
+      "dispose_ms": 22187,
+      "db_end_ms": 22425,
+      "shutdown_ms": 22426
+    },
+    {
+      "worker": "Luna-12",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 8044,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1237,
+        26970
+      ],
+      "dispose_ms": 26970,
+      "db_end_ms": 27246,
+      "shutdown_ms": 27248
+    },
+    {
+      "worker": "Luna-13",
+      "sequence": "A",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 2329,
+      "responses": 2,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1237,
+        20050
+      ],
+      "dispose_ms": 20050,
+      "db_end_ms": 20280,
+      "shutdown_ms": 20280
+    },
+    {
+      "worker": "Luna-14",
+      "sequence": "AA",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 3499,
+      "responses": 3,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1237,
+        20046
+      ],
+      "dispose_ms": 20046,
+      "db_end_ms": 20280,
+      "shutdown_ms": 20280
+    },
+    {
+      "worker": "Luna-15",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 8231,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1238,
+        30534
+      ],
+      "dispose_ms": 30534,
+      "db_end_ms": 30819,
+      "shutdown_ms": 30819
+    },
+    {
+      "worker": "Luna-16",
+      "sequence": "AA",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 3551,
+      "responses": 3,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1239,
+        20562
+      ],
+      "dispose_ms": 20562,
+      "db_end_ms": 20920,
+      "shutdown_ms": 20921
+    },
+    {
+      "worker": "Luna-17",
+      "sequence": "AA",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 3459,
+      "responses": 3,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1236,
+        18448
+      ],
+      "dispose_ms": 18448,
+      "db_end_ms": 18879,
+      "shutdown_ms": 18881
+    },
+    {
+      "worker": "Luna-18",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 7864,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1239,
+        20296
+      ],
+      "dispose_ms": 20296,
+      "db_end_ms": 20541,
+      "shutdown_ms": 20541
+    },
+    {
+      "worker": "Luna-19",
+      "sequence": "AAAAB",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 8266,
+      "responses": 6,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1239,
+        27456
+      ],
+      "dispose_ms": 27456,
+      "db_end_ms": 27743,
+      "shutdown_ms": 27745
+    },
+    {
+      "worker": "Luna-20",
+      "sequence": "A",
+      "terminal": "stop",
+      "provider_errors": [],
+      "model": "parsewave/gpt-6-luna",
+      "effort": "low",
+      "tokens": 2335,
+      "responses": 2,
+      "ui_confirmations": 1,
+      "prompt_ms": [
+        1239,
+        20968
+      ],
+      "dispose_ms": 20968,
+      "db_end_ms": 21165,
+      "shutdown_ms": 21165
+    }
+  ],
+  "immediate_lease_sample": {
+    "at": 31006,
+    "first_expiry": 307264,
+    "last_expiry": 328910,
+    "sessions": 20,
+    "ended": 20,
+    "ended_at_expiry": 0,
+    "live": 0,
+    "explicit_end_events": 20,
+    "daemon_live": 0
+  }
+}

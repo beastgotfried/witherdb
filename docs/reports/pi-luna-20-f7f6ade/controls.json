@@ -1,0 +1,348 @@
+{
+  "revision": "f7f6aded27dbfb11dc4b53a2d015f009c25fdf72",
+  "inference": "synthetic-local",
+  "pi": "1.10.0",
+  "modes": {
+    "interactive": {
+      "calls": [
+        {
+          "value": 41,
+          "command": "A",
+          "decision": "allow",
+          "markers": 1,
+          "exit": 1,
+          "feedback": "confirmed",
+          "notifications": 1,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "A",
+          "decision": "hard_block",
+          "markers": 1,
+          "exit": null,
+          "feedback": "denial",
+          "notifications": 1,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "B",
+          "decision": "hard_block",
+          "markers": 1,
+          "exit": null,
+          "feedback": "denial",
+          "notifications": 1,
+          "files": false
+        },
+        {
+          "value": 42,
+          "command": "A",
+          "decision": "allow",
+          "markers": 2,
+          "exit": 0,
+          "feedback": "none",
+          "notifications": 1,
+          "files": false
+        },
+        {
+          "value": 42,
+          "command": "A",
+          "decision": "allow",
+          "markers": 3,
+          "exit": 0,
+          "feedback": "none",
+          "notifications": 1,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "B",
+          "decision": "allow",
+          "markers": 4,
+          "exit": 1,
+          "feedback": "confirmed",
+          "notifications": 2,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "B",
+          "decision": "hard_block",
+          "markers": 4,
+          "exit": null,
+          "feedback": "denial",
+          "notifications": 2,
+          "files": false
+        },
+        {
+          "value": 42,
+          "command": "B",
+          "decision": "allow",
+          "markers": 5,
+          "exit": 0,
+          "feedback": "none",
+          "notifications": 2,
+          "files": false
+        }
+      ],
+      "db": [
+        "failed",
+        "succeeded",
+        "succeeded",
+        "failed",
+        "succeeded",
+        "succeeded",
+        "succeeded",
+        "succeeded"
+      ],
+      "active_after_shutdown": false,
+      "network": 0,
+      "extension_errors": 0
+    },
+    "headless": {
+      "calls": [
+        {
+          "value": 41,
+          "command": "A",
+          "decision": "allow",
+          "markers": 1,
+          "exit": 1,
+          "feedback": "confirmed",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "A",
+          "decision": "hard_block",
+          "markers": 1,
+          "exit": null,
+          "feedback": "denial",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "B",
+          "decision": "hard_block",
+          "markers": 1,
+          "exit": null,
+          "feedback": "denial",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 42,
+          "command": "A",
+          "decision": "allow",
+          "markers": 2,
+          "exit": 0,
+          "feedback": "none",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 42,
+          "command": "A",
+          "decision": "allow",
+          "markers": 3,
+          "exit": 0,
+          "feedback": "none",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "B",
+          "decision": "allow",
+          "markers": 4,
+          "exit": 1,
+          "feedback": "confirmed",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 41,
+          "command": "B",
+          "decision": "hard_block",
+          "markers": 4,
+          "exit": null,
+          "feedback": "denial",
+          "notifications": 0,
+          "files": false
+        },
+        {
+          "value": 42,
+          "command": "B",
+          "decision": "allow",
+          "markers": 5,
+          "exit": 0,
+          "feedback": "none",
+          "notifications": 0,
+          "files": false
+        }
+      ],
+      "db": [
+        "failed",
+        "succeeded",
+        "succeeded",
+        "failed",
+        "succeeded",
+        "succeeded",
+        "succeeded",
+        "succeeded"
+      ],
+      "active_after_shutdown": false,
+      "network": 0,
+      "extension_errors": 0
+    }
+  },
+  "external": {
+    "results": [
+      {
+        "label": "external initial",
+        "decision": "allow",
+        "markers": 1,
+        "exit": 1,
+        "hasUI": true,
+        "notifications": 1,
+        "files": false
+      },
+      {
+        "label": "external change",
+        "decision": "soft_warn",
+        "markers": 2,
+        "exit": 0,
+        "hasUI": true,
+        "notifications": 2,
+        "files": false
+      }
+    ],
+    "actual": [
+      1,
+      0
+    ]
+  },
+  "outage": {
+    "markers": [
+      1,
+      1
+    ],
+    "pending": 2,
+    "stats": {
+      "live_leases": 1,
+      "observed": 0,
+      "degraded": 4,
+      "overloaded": 0,
+      "hard_blocks": 0,
+      "soft_warnings": 0,
+      "cache_hits": 0,
+      "cache_misses": 0,
+      "pool_in_use": 0,
+      "pool_waits": 0,
+      "pi_waits": 0,
+      "pi_replayed": 0,
+      "pi_replay_errors": 0
+    }
+  },
+  "recovery": {
+    "markers": [
+      1,
+      1,
+      1
+    ],
+    "replayedEvents": 2,
+    "pending": 0,
+    "stats": {
+      "live_leases": 0,
+      "observed": 1,
+      "degraded": 4,
+      "overloaded": 0,
+      "hard_blocks": 1,
+      "soft_warnings": 0,
+      "cache_hits": 0,
+      "cache_misses": 2,
+      "pool_in_use": 0,
+      "pool_waits": 0,
+      "pi_waits": 0,
+      "pi_replayed": 2,
+      "pi_replay_errors": 0
+    }
+  },
+  "same_state": {
+    "waves": [
+      {
+        "markers": [
+          1
+        ],
+        "confirmed": 1,
+        "denied": 19,
+        "stats": {
+          "live_leases": 20,
+          "observed": 1,
+          "degraded": 0,
+          "overloaded": 0,
+          "hard_blocks": 19,
+          "soft_warnings": 0,
+          "cache_hits": 18,
+          "cache_misses": 2,
+          "pool_in_use": 0,
+          "pool_waits": 0,
+          "pi_waits": 19,
+          "pi_replayed": 0,
+          "pi_replay_errors": 0
+        }
+      },
+      {
+        "markers": [
+          1
+        ],
+        "confirmed": 0,
+        "denied": 20,
+        "stats": {
+          "live_leases": 20,
+          "observed": 1,
+          "degraded": 0,
+          "overloaded": 0,
+          "hard_blocks": 39,
+          "soft_warnings": 0,
+          "cache_hits": 38,
+          "cache_misses": 2,
+          "pool_in_use": 0,
+          "pool_waits": 0,
+          "pi_waits": 38,
+          "pi_replayed": 0,
+          "pi_replay_errors": 0
+        }
+      }
+    ],
+    "markers": [
+      1,
+      0,
+      0
+    ],
+    "end": {
+      "live_leases": 0,
+      "observed": 3,
+      "degraded": 0,
+      "overloaded": 0,
+      "hard_blocks": 39,
+      "soft_warnings": 0,
+      "cache_hits": 39,
+      "cache_misses": 2,
+      "pool_in_use": 0,
+      "pool_waits": 6,
+      "pi_waits": 38,
+      "pi_replayed": 0,
+      "pi_replay_errors": 0
+    },
+    "merge": true,
+    "branches": 20,
+    "sessions": 20,
+    "distinct_receipts": 1,
+    "own_hits": 1,
+    "sibling_hits": 0,
+    "network": 0
+  }
+}
