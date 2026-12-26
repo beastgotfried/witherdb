@@ -270,6 +270,7 @@ func pythonModuleArgs(args []string) []string {
 
 func typeScriptArgs(args []string) bool {
 	noEmit, project, files := false, false, false
+	flags := map[string]bool{}
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--noEmit":
@@ -277,6 +278,11 @@ func typeScriptArgs(args []string) bool {
 				return false
 			}
 			noEmit = true
+		case "--skipLibCheck", "--allowImportingTsExtensions":
+			if flags[args[i]] {
+				return false
+			}
+			flags[args[i]] = true
 		case "-p", "--project":
 			if project || i+1 == len(args) || !localTarget(args[i+1], false) {
 				return false

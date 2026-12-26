@@ -22,24 +22,52 @@ var tsTemplateModule = regexp.MustCompile(`(?s)^\bimport` + tsGap + `\(` + tsGap
 
 var tsLibraryPragma = regexp.MustCompile(`^<reference\s+(?:no-default-lib=["']true["']|lib=["'][a-zA-Z0-9.]+["'])\s*/?>`)
 
+var tsPathPragma = regexp.MustCompile(`^<reference\s+path="([a-zA-Z0-9._/-]+)"\s*/>`)
+var tsTypesPragma = regexp.MustCompile(`^<reference\s+types="([a-zA-Z0-9_/-]+)"(?:\s+resolution-mode="(?:require|import)")?\s*/>`)
+var tsHTTPSImport = regexp.MustCompile(`^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_@./-]+$`)
+
+func localTSPragma(name, value string, files map[string]string) bool {
+	if tsLibraryPragma.MatchString(value) {
+		return true
+	}
+	if !strings.HasPrefix(name, "node_modules/") || !strings.HasSuffix(name, ".d.ts") {
+		return false
+	}
+	if types := tsTypesPragma.FindStringSubmatch(value); types != nil {
+		if !modulePath(types[1]) {
+			return false
+		}
+		base := "node_modules/@types/" + types[1]
+		_, index := files[base+"/index.d.ts"]
+		_, declaration := files[base+".d.ts"]
+		return index || declaration
+	}
+	m := tsPathPragma.FindStringSubmatch(value)
+	if m == nil || !strings.HasSuffix(m[1], ".d.ts") || !localReference(name, m[1]) {
+		return false
+	}
+	_, ok := files[path.Join(path.Dir(name), m[1])]
+	return ok
+}
+
 // Scan for literal prefixes before applying anchored checks. Running an
 // unanchored regexp over every byte of lib.dom.d.ts can exhaust the hook budget.
-func checkTSImports(ctx context.Context, name, source string) error {
+func checkTSImports(ctx context.Context, name, source string, files map[string]string) error {
 	count := 0
-	// Only closed standard library directives are local by construction.
+	// Reference paths are case-sensitive, even though pragma names are not.
 	if strings.Contains(source, "///") || strings.Contains(source, "@") {
-		lower := strings.ToLower(source)
-		if strings.Contains(lower, "@jsximportsource") {
+		if strings.Contains(strings.ToLower(source), "@jsximportsource") {
 			return ErrUnknown
 		}
+		remaining := source
 		for {
-			_, tail, found := strings.Cut(lower, "///")
+			_, tail, found := strings.Cut(remaining, "///")
 			if !found {
 				break
 			}
-			lower = tail
+			remaining = tail
 			value := strings.TrimLeftFunc(tail, unicode.IsSpace)
-			if strings.HasPrefix(value, "<reference") && !tsLibraryPragma.MatchString(value) {
+			if len(value) >= len("<reference") && strings.EqualFold(value[:len("<reference")], "<reference") && !localTSPragma(name, value, files) {
 				return ErrUnknown
 			}
 		}
@@ -68,6 +96,11 @@ func checkTSImports(ctx context.Context, name, source string) error {
 				continue
 			}
 			value := match[1][1 : len(match[1])-1]
+			// Plain tsc does not fetch HTTPS specifiers in bundled Deno sources.
+			// Their bytes and all local substitutions still enter the worktree digest.
+			if strings.HasPrefix(name, "node_modules/") && strings.Contains(name, "/deno/") && tsHTTPSImport.MatchString(value) && !strings.Contains(value, "..") && !strings.Contains(value, "/.git/") {
+				continue
+			}
 			if strings.HasPrefix(value, "node:") && modulePath(strings.TrimPrefix(value, "node:")) {
 				continue
 			}
@@ -127,7 +160,7 @@ func typeScriptProject(ctx context.Context, root, dir string, files map[string]s
 			if !utf8.ValidString(source) || len(source) > 4<<20 {
 				return ErrUnknown
 			}
-			if err := checkTSImports(ctx, name, source); err != nil {
+			if err := checkTSImports(ctx, name, source, files); err != nil {
 				return err
 			}
 		}
@@ -140,6 +173,9 @@ func typeScriptProject(ctx context.Context, root, dir string, files map[string]s
 				return ErrUnknown
 			}
 			for _, field := range []string{"types", "typings", "main", "exports", "imports", "typesVersions", "tsconfig"} {
+				if field == "main" && pkg[field] == "" {
+					continue
+				}
 				if !jsonPathsLocal(name, pkg[field]) {
 					return ErrUnknown
 				}
