@@ -62,7 +62,8 @@ On timeout, overload, malformed output, or daemon failure, let the host apply it
 Report degraded checks separately from successful checks. Do not send secrets, full output, or transcripts.
 
 The integration targets are Claude Code, Codex CLI, Cursor, Gemini CLI, Devin, OpenCode, Pi, and Windsurf.
-Installer and codec tests cover generated commands, but live host enforcement remains unverified.
+See [native host checks](HOSTS.md#native-host-checks-at-e9f37d1) for actual Pi, Claude Code, and Codex results.
+Installer and codec tests alone do not prove enforcement.
 OpenCode and Pi use plugin callbacks for lifecycle and tool events.
 MCP session scoping requires the host launcher to provide `WITHERDB_HOST`, `WITHERDB_SESSION_ID`, and `WITHERDB_RUN_ID`.
 Without those variables, MCP uses the selected `WITHERDB_BRANCH`.

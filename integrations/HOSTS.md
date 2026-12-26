@@ -217,6 +217,25 @@ must be removed manually after confirming that no installer is running. Atomic
 renames protect individual writes; this is not a power-loss durability guarantee
 for an entire directory.
 
+## Native host checks at e9f37d1
+
+These checks use isolated temporary configurations, synthetic tool calls, and PostgreSQL 16.16.
+They use no paid or upstream inference. The tests count actual shell executions with a marker file.
+
+| Host | Observed behavior | Limit |
+| --- | --- | --- |
+| Pi SDK 1.10.0 | A failed Bash command creates a receipt. A repeat warns and executes. | The declared Bash schema has no dependency list. A headless session has no warning notification. |
+| Claude Code 2.1.353 | The failure hook creates a receipt. The CLI displays the warning and executes the retry. | Bash supplies no dependency list. A successful post has no typed exit status. |
+| Codex CLI 0.179.0 | Hooks run, but all three commands return an empty tool response to the hook. | Actual exit codes are 7, 7, and 0. The hook records three unknown results and no receipts. |
+
+A separate Pi probe adds an undeclared `files` field. The runtime preserves it.
+The repeat produces a hard block without a marker write or post-tool callback.
+A dependency change permits the same command. This does not establish ordinary Bash support for that field.
+
+These checks do not establish hard denial in Claude or Codex.
+OpenCode 2.0.25 does not match the supported plugin API.
+The other five target CLIs were unavailable. Use `witherdb exec --tool test --file PATH -- COMMAND` when the host lacks status or dependency data.
+
 ## Verification and sources
 
 Tests operate in temporary directories, using sample native payloads and a
