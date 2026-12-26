@@ -1,0 +1,1300 @@
+{
+  "witherdb": "53be4ef8bed1c32aeffa8a205d897516508051d2",
+  "harbor": "4b04cf52c2e7b83b3bdfa4ab18303d50134edd6f",
+  "runner": "6d8b31168fd0e2ad57c0d1daa3df1556df014320",
+  "dataset": "3500478e740d42583277c2658aa7729eb36e10f4",
+  "task": "zeromicro_go-zero_v1.6.0_v1.9.3/M008",
+  "model": "parsewave/gpt-6.1-sol",
+  "reasoning": "high",
+  "pi": "1.10.0",
+  "release_utc": "2026-12-26T17:04:02.930000+00:00",
+  "prompt_sha256": "2d2a37579cd4eaaa858ff1b537ca7cc41c84fc27670c58af6812b5bed748bfa2",
+  "starter_tree": "8c37df4e3ffdf97a978aac239e1ac1ca19a9946f",
+  "initial_index": {
+    "files": 1121,
+    "skipped": 9,
+    "parse_errors": 1,
+    "partial": true
+  },
+  "start": {
+    "live_leases": 20,
+    "observed": 0,
+    "degraded": 0,
+    "overloaded": 0,
+    "hard_blocks": 0,
+    "soft_warnings": 0,
+    "cache_hits": 0,
+    "cache_misses": 0,
+    "pool_in_use": 1,
+    "pool_waits": 0,
+    "pi_waits": 0,
+    "pi_replayed": 0,
+    "pi_replay_errors": 0
+  },
+  "end": {
+    "live_leases": 0,
+    "observed": 329,
+    "degraded": 3,
+    "overloaded": 0,
+    "hard_blocks": 0,
+    "soft_warnings": 0,
+    "cache_hits": 0,
+    "cache_misses": 326,
+    "pool_in_use": 0,
+    "pool_waits": 0,
+    "pi_waits": 0,
+    "pi_replayed": 0,
+    "pi_replay_errors": 0
+  },
+  "workers": [
+    {
+      "agent": "s00",
+      "first_ms": 0,
+      "first_reply_ms": 3704,
+      "implement_end_ms": 788031,
+      "responses": 18,
+      "tokens": {
+        "input": 32412,
+        "output": 8379,
+        "cacheRead": 329540,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.18156799999999998,
+      "errors": [],
+      "tools": {
+        "bash": 12,
+        "edit": 3,
+        "write": 2
+      },
+      "calls": 17,
+      "shell_starts": 12,
+      "shell_nonzero": 0,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 1,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 17,
+      "db_post": 17,
+      "decisions": {
+        "allow": 17
+      },
+      "paired": 0,
+      "index_revisions": 7,
+      "explicit_end": true,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 12
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "d71561f314490fe0fa476708eeeaf028c4d2ed8fdaf4be477a88bca02a6fa369",
+      "votes": 2,
+      "vote": "s02",
+      "review_tools": 0,
+      "review_options": [
+        "s01",
+        "s02",
+        "s03"
+      ]
+    },
+    {
+      "agent": "s01",
+      "first_ms": 0,
+      "first_reply_ms": 4339,
+      "implement_end_ms": 600531,
+      "responses": 15,
+      "tokens": {
+        "input": 22109,
+        "output": 6959,
+        "cacheRead": 178298,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1316378,
+      "errors": [],
+      "tools": {
+        "bash": 11,
+        "write": 3,
+        "edit": 1
+      },
+      "calls": 15,
+      "shell_starts": 11,
+      "shell_nonzero": 1,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 1,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 15,
+      "db_post": 15,
+      "decisions": {
+        "allow": 15
+      },
+      "paired": 0,
+      "index_revisions": 5,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 11
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "3c2ec43f10070511252467206984baddc4176fae7347ff048dc49410bb7c4b3c",
+      "votes": 0,
+      "vote": "s04",
+      "review_tools": 0,
+      "review_options": [
+        "s02",
+        "s03",
+        "s04"
+      ]
+    },
+    {
+      "agent": "s02",
+      "first_ms": 0,
+      "first_reply_ms": 4508,
+      "implement_end_ms": 652343,
+      "responses": 14,
+      "tokens": {
+        "input": 25749,
+        "output": 7806,
+        "cacheRead": 203878,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1499458,
+      "errors": [],
+      "tools": {
+        "bash": 8,
+        "write": 3,
+        "edit": 1
+      },
+      "calls": 12,
+      "shell_starts": 8,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 12,
+      "db_post": 12,
+      "decisions": {
+        "allow": 12
+      },
+      "paired": 0,
+      "index_revisions": 6,
+      "explicit_end": false,
+      "lease_starts": 2,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 8
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "cea054a59f1bd06930064f05896d3318046b1c1bf6f1c5dcdee79db27a5a4629",
+      "votes": 2,
+      "vote": "s04",
+      "review_tools": 0,
+      "review_options": [
+        "s03",
+        "s04",
+        "s05"
+      ]
+    },
+    {
+      "agent": "s03",
+      "first_ms": 0,
+      "first_reply_ms": 6131,
+      "implement_end_ms": 770781,
+      "responses": 21,
+      "tokens": {
+        "input": 32043,
+        "output": 8168,
+        "cacheRead": 386708,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1844368,
+      "errors": [],
+      "tools": {
+        "bash": 15,
+        "write": 2,
+        "edit": 3
+      },
+      "calls": 20,
+      "shell_starts": 15,
+      "shell_nonzero": 0,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 20,
+      "db_post": 20,
+      "decisions": {
+        "allow": 20
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": true,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 15
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "ad76a2ee1bda3649081f8cefc441a68c6224b6b5f9fec2d21e192d94260db50e",
+      "votes": 0,
+      "vote": "s04",
+      "review_tools": 0,
+      "review_options": [
+        "s04",
+        "s05",
+        "s06"
+      ]
+    },
+    {
+      "agent": "s04",
+      "first_ms": 0,
+      "first_reply_ms": 5248,
+      "implement_end_ms": 712376,
+      "responses": 16,
+      "tokens": {
+        "input": 31064,
+        "output": 8867,
+        "cacheRead": 282896,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.17908759999999996,
+      "errors": [],
+      "tools": {
+        "bash": 13,
+        "write": 2,
+        "edit": 2
+      },
+      "calls": 17,
+      "shell_starts": 13,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 17,
+      "db_post": 17,
+      "decisions": {
+        "allow": 17
+      },
+      "paired": 0,
+      "index_revisions": 6,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 13
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "8a1af1727593f14b12d639f34261f599bd239c33468338b57aa82545ac6274f8",
+      "votes": 3,
+      "vote": "s07",
+      "review_tools": 0,
+      "review_options": [
+        "s05",
+        "s06",
+        "s07"
+      ]
+    },
+    {
+      "agent": "s05",
+      "first_ms": 0,
+      "first_reply_ms": 3821,
+      "implement_end_ms": 381364,
+      "responses": 14,
+      "tokens": {
+        "input": 24404,
+        "output": 6703,
+        "cacheRead": 176923,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.13353030000000002,
+      "errors": [],
+      "tools": {
+        "bash": 10,
+        "write": 2,
+        "edit": 2
+      },
+      "calls": 14,
+      "shell_starts": 10,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 14,
+      "db_post": 14,
+      "decisions": {
+        "allow": 14
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 10
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "fffa05f19ce7317ee2e63a20c7104de422e26d19308df464c83c5480bcb4f7bb",
+      "votes": 0,
+      "vote": "s07",
+      "review_tools": 0,
+      "review_options": [
+        "s06",
+        "s07",
+        "s08"
+      ]
+    },
+    {
+      "agent": "s06",
+      "first_ms": 0,
+      "first_reply_ms": 4359,
+      "implement_end_ms": 643326,
+      "responses": 20,
+      "tokens": {
+        "input": 24471,
+        "output": 6800,
+        "cacheRead": 297978,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.14673979999999998,
+      "errors": [],
+      "tools": {
+        "bash": 13,
+        "write": 3,
+        "edit": 2
+      },
+      "calls": 18,
+      "shell_starts": 13,
+      "shell_nonzero": 0,
+      "shell_no_code": 3,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 18,
+      "db_post": 18,
+      "decisions": {
+        "allow": 18
+      },
+      "paired": 0,
+      "index_revisions": 7,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 13
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "be5351fa30f011722b211ea9095d9231026cc4721daef6918bf78784a2211aa2",
+      "votes": 0,
+      "vote": "s07",
+      "review_tools": 0,
+      "review_options": [
+        "s07",
+        "s08",
+        "s09"
+      ]
+    },
+    {
+      "agent": "s07",
+      "first_ms": 0,
+      "first_reply_ms": 4748,
+      "implement_end_ms": 1005088,
+      "responses": 23,
+      "tokens": {
+        "input": 47310,
+        "output": 8446,
+        "cacheRead": 463394,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.22541940000000002,
+      "errors": [],
+      "tools": {
+        "bash": 15,
+        "write": 3,
+        "edit": 3
+      },
+      "calls": 21,
+      "shell_starts": 15,
+      "shell_nonzero": 0,
+      "shell_no_code": 3,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 19,
+      "db_post": 21,
+      "decisions": {
+        "allow": 19
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": true,
+      "lease_starts": 1,
+      "degraded_feedback": 2,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 15
+      },
+      "successful_edits": 6,
+      "pre_without_post": 0,
+      "post_without_pre": 2,
+      "candidate_sha256": "99f532f20e6ca197292e29fa0ecd2e24210f3fe2becc214258f4d3989b82666b",
+      "votes": 3,
+      "vote": "s08",
+      "review_tools": 0,
+      "review_options": [
+        "s08",
+        "s09",
+        "s10"
+      ]
+    },
+    {
+      "agent": "s08",
+      "first_ms": 0,
+      "first_reply_ms": 4356,
+      "implement_end_ms": 569321,
+      "responses": 16,
+      "tokens": {
+        "input": 26231,
+        "output": 6739,
+        "cacheRead": 258158,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1456678,
+      "errors": [],
+      "tools": {
+        "bash": 11,
+        "edit": 3,
+        "write": 2
+      },
+      "calls": 16,
+      "shell_starts": 11,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 16,
+      "db_post": 16,
+      "decisions": {
+        "allow": 16
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 11
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "3ba5924c9b8f23a96f1f37b5d96ce25638b032de7e1a2d065af863a9368dd04e",
+      "votes": 1,
+      "vote": "s11",
+      "review_tools": 0,
+      "review_options": [
+        "s09",
+        "s10",
+        "s11"
+      ]
+    },
+    {
+      "agent": "s09",
+      "first_ms": 0,
+      "first_reply_ms": 3675,
+      "implement_end_ms": 699804,
+      "responses": 20,
+      "tokens": {
+        "input": 31537,
+        "output": 7849,
+        "cacheRead": 374856,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1790496,
+      "errors": [],
+      "tools": {
+        "bash": 12,
+        "write": 2,
+        "edit": 4
+      },
+      "calls": 18,
+      "shell_starts": 12,
+      "shell_nonzero": 1,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 18,
+      "db_post": 18,
+      "decisions": {
+        "allow": 18
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 12
+      },
+      "successful_edits": 6,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "324c931cb32b9473b0e068da5ff799a5c829c5b5cba33dee888d0d26dfcb0310",
+      "votes": 0,
+      "vote": "s11",
+      "review_tools": 0,
+      "review_options": [
+        "s10",
+        "s11",
+        "s12"
+      ]
+    },
+    {
+      "agent": "s10",
+      "first_ms": 0,
+      "first_reply_ms": 4685,
+      "implement_end_ms": 572300,
+      "responses": 16,
+      "tokens": {
+        "input": 21919,
+        "output": 5937,
+        "cacheRead": 210560,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.12426399999999999,
+      "errors": [],
+      "tools": {
+        "bash": 9,
+        "write": 3,
+        "edit": 2
+      },
+      "calls": 14,
+      "shell_starts": 9,
+      "shell_nonzero": 0,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 14,
+      "db_post": 14,
+      "decisions": {
+        "allow": 14
+      },
+      "paired": 0,
+      "index_revisions": 7,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 9
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "ef6880fe1f2fc3c67b3d1298b4cffb363146dbf8d4fa5ba9eea1c86ccbce0647",
+      "votes": 0,
+      "vote": "s13",
+      "review_tools": 0,
+      "review_options": [
+        "s11",
+        "s12",
+        "s13"
+      ]
+    },
+    {
+      "agent": "s11",
+      "first_ms": 0,
+      "first_reply_ms": 5568,
+      "implement_end_ms": 674785,
+      "responses": 20,
+      "tokens": {
+        "input": 28242,
+        "output": 8745,
+        "cacheRead": 351759,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.17910989999999996,
+      "errors": [],
+      "tools": {
+        "bash": 12,
+        "write": 3,
+        "edit": 3
+      },
+      "calls": 18,
+      "shell_starts": 12,
+      "shell_nonzero": 0,
+      "shell_no_code": 3,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 18,
+      "db_post": 18,
+      "decisions": {
+        "allow": 18
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 12
+      },
+      "successful_edits": 6,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "b5da322ea87b7e4e07046b1dc10dbb67845f81105f3f62763afa76db44e36a9c",
+      "votes": 2,
+      "vote": "s13",
+      "review_tools": 0,
+      "review_options": [
+        "s12",
+        "s13",
+        "s14"
+      ]
+    },
+    {
+      "agent": "s12",
+      "first_ms": 0,
+      "first_reply_ms": 5167,
+      "implement_end_ms": 674962,
+      "responses": 18,
+      "tokens": {
+        "input": 23518,
+        "output": 6971,
+        "cacheRead": 233933,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.14013930000000002,
+      "errors": [],
+      "tools": {
+        "bash": 11,
+        "write": 2,
+        "edit": 3
+      },
+      "calls": 16,
+      "shell_starts": 11,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 16,
+      "db_post": 16,
+      "decisions": {
+        "allow": 16
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": false,
+      "lease_starts": 2,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 11
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "463b789f1805955ed8a2d085603e2388ca23f5d3504818a9c2704de6effca36e",
+      "votes": 0,
+      "vote": "s13",
+      "review_tools": 0,
+      "review_options": [
+        "s13",
+        "s14",
+        "s15"
+      ]
+    },
+    {
+      "agent": "s13",
+      "first_ms": 0,
+      "first_reply_ms": 10423,
+      "implement_end_ms": 578475,
+      "responses": 14,
+      "tokens": {
+        "input": 24772,
+        "output": 6308,
+        "cacheRead": 202437,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1328677,
+      "errors": [],
+      "tools": {
+        "bash": 8,
+        "write": 2,
+        "edit": 2
+      },
+      "calls": 12,
+      "shell_starts": 8,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 12,
+      "db_post": 12,
+      "decisions": {
+        "allow": 12
+      },
+      "paired": 0,
+      "index_revisions": 5,
+      "explicit_end": false,
+      "lease_starts": 2,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 8
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "d2828cf94515b5fa10a6e9f26dd674cc73d20a222779f09b9cb8075fe2305a31",
+      "votes": 3,
+      "vote": "s15",
+      "review_tools": 0,
+      "review_options": [
+        "s14",
+        "s15",
+        "s16"
+      ]
+    },
+    {
+      "agent": "s14",
+      "first_ms": 0,
+      "first_reply_ms": 5121,
+      "implement_end_ms": 724445,
+      "responses": 20,
+      "tokens": {
+        "input": 27865,
+        "output": 7325,
+        "cacheRead": 318315,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1608115,
+      "errors": [],
+      "tools": {
+        "bash": 13,
+        "write": 3,
+        "edit": 2
+      },
+      "calls": 18,
+      "shell_starts": 13,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 18,
+      "db_post": 18,
+      "decisions": {
+        "allow": 18
+      },
+      "paired": 0,
+      "index_revisions": 7,
+      "explicit_end": true,
+      "lease_starts": 2,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 13
+      },
+      "successful_edits": 5,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "77cb64acefec66a3ddfb7a92d197f9d74c85e700db31dea9fe2ced2bd28d875c",
+      "votes": 0,
+      "vote": "s15",
+      "review_tools": 0,
+      "review_options": [
+        "s15",
+        "s16",
+        "s17"
+      ]
+    },
+    {
+      "agent": "s15",
+      "first_ms": 2,
+      "first_reply_ms": 9529,
+      "implement_end_ms": 787287,
+      "responses": 21,
+      "tokens": {
+        "input": 30349,
+        "output": 8522,
+        "cacheRead": 390617,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1849797,
+      "errors": [],
+      "tools": {
+        "bash": 13,
+        "write": 3,
+        "edit": 3
+      },
+      "calls": 19,
+      "shell_starts": 13,
+      "shell_nonzero": 1,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 18,
+      "db_post": 19,
+      "decisions": {
+        "allow": 18
+      },
+      "paired": 0,
+      "index_revisions": 9,
+      "explicit_end": true,
+      "lease_starts": 1,
+      "degraded_feedback": 1,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 13
+      },
+      "successful_edits": 6,
+      "pre_without_post": 0,
+      "post_without_pre": 1,
+      "candidate_sha256": "20462f72bd241c7cdc1194f6008f7ca0c794e6d91e188543f8e5219d23b524be",
+      "votes": 2,
+      "vote": "s16",
+      "review_tools": 0,
+      "review_options": [
+        "s16",
+        "s17",
+        "s18"
+      ]
+    },
+    {
+      "agent": "s16",
+      "first_ms": 2,
+      "first_reply_ms": 4359,
+      "implement_end_ms": 737903,
+      "responses": 17,
+      "tokens": {
+        "input": 26072,
+        "output": 7142,
+        "cacheRead": 269942,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1505582,
+      "errors": [],
+      "tools": {
+        "bash": 11,
+        "write": 3,
+        "edit": 1
+      },
+      "calls": 15,
+      "shell_starts": 11,
+      "shell_nonzero": 0,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 15,
+      "db_post": 15,
+      "decisions": {
+        "allow": 15
+      },
+      "paired": 0,
+      "index_revisions": 6,
+      "explicit_end": true,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 11
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "9a49c6d36490312614b15e6119df326d3d041cccd721e7d54350cfd785aa52ec",
+      "votes": 1,
+      "vote": "s17",
+      "review_tools": 0,
+      "review_options": [
+        "s17",
+        "s18",
+        "s19"
+      ]
+    },
+    {
+      "agent": "s17",
+      "first_ms": 2,
+      "first_reply_ms": 3484,
+      "implement_end_ms": 652321,
+      "responses": 17,
+      "tokens": {
+        "input": 27152,
+        "output": 7916,
+        "cacheRead": 263796,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1598436,
+      "errors": [],
+      "tools": {
+        "bash": 10,
+        "edit": 3,
+        "write": 3
+      },
+      "calls": 16,
+      "shell_starts": 10,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 16,
+      "db_post": 16,
+      "decisions": {
+        "allow": 16
+      },
+      "paired": 0,
+      "index_revisions": 7,
+      "explicit_end": false,
+      "lease_starts": 2,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 10
+      },
+      "successful_edits": 6,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "24d0198fff161e88631b534619853f2a9fd3400872ccf5368fe6ea208d8b51ec",
+      "votes": 1,
+      "vote": "s00",
+      "review_tools": 0,
+      "review_options": [
+        "s18",
+        "s19",
+        "s00"
+      ]
+    },
+    {
+      "agent": "s18",
+      "first_ms": 2,
+      "first_reply_ms": 3892,
+      "implement_end_ms": 674785,
+      "responses": 19,
+      "tokens": {
+        "input": 25208,
+        "output": 7470,
+        "cacheRead": 286553,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.15377129999999997,
+      "errors": [],
+      "tools": {
+        "bash": 13,
+        "write": 3,
+        "edit": 1
+      },
+      "calls": 17,
+      "shell_starts": 13,
+      "shell_nonzero": 0,
+      "shell_no_code": 1,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 17,
+      "db_post": 17,
+      "decisions": {
+        "allow": 17
+      },
+      "paired": 0,
+      "index_revisions": 6,
+      "explicit_end": false,
+      "lease_starts": 2,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 13
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "0f73958e45d209415efdf8ed54558c03b540496361b81e149763c1220d5ea8da",
+      "votes": 0,
+      "vote": "s00",
+      "review_tools": 0,
+      "review_options": [
+        "s19",
+        "s00",
+        "s01"
+      ]
+    },
+    {
+      "agent": "s19",
+      "first_ms": 2,
+      "first_reply_ms": 4887,
+      "implement_end_ms": 684764,
+      "responses": 18,
+      "tokens": {
+        "input": 26945,
+        "output": 6826,
+        "cacheRead": 288375,
+        "cacheWrite": 0
+      },
+      "catalog_usd": 0.1509875,
+      "errors": [],
+      "tools": {
+        "bash": 12,
+        "write": 2,
+        "edit": 2
+      },
+      "calls": 16,
+      "shell_starts": 12,
+      "shell_nonzero": 0,
+      "shell_no_code": 2,
+      "feedback": 0,
+      "retries": 0,
+      "failures": 0,
+      "confirmed": 0,
+      "db_pre": 16,
+      "db_post": 16,
+      "decisions": {
+        "allow": 16
+      },
+      "paired": 0,
+      "index_revisions": 8,
+      "explicit_end": false,
+      "lease_starts": 1,
+      "degraded_feedback": 0,
+      "strong_state_checks": 0,
+      "bash_classifications": {
+        "shell action": 12
+      },
+      "successful_edits": 4,
+      "pre_without_post": 0,
+      "post_without_pre": 0,
+      "candidate_sha256": "8c8606c6a2547384ee34202004a79c5e3c2777c699b22ada77a4ea9af4041c3d",
+      "votes": 0,
+      "vote": "s02",
+      "review_tools": 0,
+      "review_options": [
+        "s00",
+        "s01",
+        "s02"
+      ]
+    }
+  ],
+  "db_events": {
+    "session_start": 26,
+    "pre_tool": 326,
+    "tool_result": 329,
+    "session_end": 6
+  },
+  "closed": 20,
+  "winner": "s04",
+  "merge": {
+    "conflicts": [],
+    "merged": true
+  },
+  "cpu_limit": {
+    "utc": "2026-12-26T17:11:44.222303+00:00",
+    "old": [
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000,
+      2000000000
+    ],
+    "new": [
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000,
+      400000000
+    ]
+  },
+  "swarm_ms": 1020511,
+  "control": {
+    "checks": [
+      "concurrent write/read",
+      "private memory",
+      "shared same-tree veto",
+      "separate-tree allow",
+      "repair",
+      "soft warning"
+    ],
+    "stats": {
+      "live_leases": 0,
+      "observed": 51,
+      "degraded": 0,
+      "overloaded": 0,
+      "hard_blocks": 2,
+      "soft_warnings": 1,
+      "cache_hits": 1,
+      "cache_misses": 52,
+      "pool_in_use": 1,
+      "pool_waits": 4,
+      "pi_waits": 0,
+      "pi_replayed": 0,
+      "pi_replay_errors": 0
+    }
+  },
+  "official": {
+    "partial": false,
+    "resolved": false,
+    "score_1000": 0.97314,
+    "score_full": 0.9752754820936639,
+    "score_reliable": 0.9257509918760626,
+    "summary": {
+      "error": 0,
+      "fail_to_pass_achieved": 0,
+      "fail_to_pass_required": 0,
+      "failed": 11,
+      "none_to_pass_achieved": 49,
+      "none_to_pass_missing": 0,
+      "none_to_pass_required": 50,
+      "pass_to_pass_achieved": 1445,
+      "pass_to_pass_failed": 1,
+      "pass_to_pass_missing": 6,
+      "pass_to_pass_required": 1452,
+      "passed": 1583,
+      "skipped": 0,
+      "total": 1594
+    }
+  },
+  "raw_summary": {
+    "total": 1594,
+    "passed": 1583,
+    "failed": 11,
+    "error": 0,
+    "skipped": 0,
+    "fail_to_pass_required": 0,
+    "fail_to_pass_achieved": 0,
+    "none_to_pass_required": 50,
+    "none_to_pass_achieved": 49,
+    "pass_to_pass_required": 1453,
+    "pass_to_pass_achieved": 1446,
+    "pass_to_pass_failed": 1,
+    "pass_to_pass_missing": 6,
+    "none_to_pass_missing": 0
+  },
+  "submitted": 347,
+  "changed": [
+    "rest/internal/fileserver/filehandler.go",
+    "rest/server.go"
+  ],
+  "feature_passes_by_package": {
+    "rest/internal/fileserver": 31,
+    "rest": 8,
+    "core/collection": 5,
+    "core/iox": 1,
+    "core/stores/redis": 1,
+    "core/mathx": 2,
+    "core/stringx": 1
+  },
+  "feature_failures": [
+    "github.com/zeromicro/go-zero/core/collection/TestTimingWheel_SetTimer"
+  ],
+  "regression_failures": [
+    "github.com/zeromicro/go-zero/core/collection/TestTimingWheel_SetTimer"
+  ],
+  "missing_regressions": [
+    "github.com/zeromicro/go-zero/core/collection/BenchmarkCache",
+    "github.com/zeromicro/go-zero/core/collection/BenchmarkRawSet",
+    "github.com/zeromicro/go-zero/core/collection/BenchmarkRingAdd",
+    "github.com/zeromicro/go-zero/core/collection/BenchmarkSet",
+    "github.com/zeromicro/go-zero/core/collection/BenchmarkTimingWheel",
+    "github.com/zeromicro/go-zero/core/collection/BenchmarkUnmanagedSet"
+  ],
+  "shutdown_callbacks": 20,
+  "infrastructure_invalid": false,
+  "fallback": false,
+  "extra_products": [],
+  "mismatches": [],
+  "tests_matched": 359,
+  "baseline_failures": 9,
+  "other_failures": 2,
+  "raw_timeouts": 1,
+  "filtered_sha256": "6a1dbf7fe58a9871c1e0997b33fd8821305a67049a6b34804a3db4dd4d76b44f",
+  "raw_sha256": "7c7f0cf2c375a2ef1562748904dafef0e6e39c37f52a5a4670d90b5c75a10318",
+  "snapshot_sha256": "ec569a809a6230b0315497a1758a1350cae557b8d35e994f750d2fe406fd7553",
+  "payload_sha256": "e0fe13b62d4f58641219141116cb7ae8285c53e27c152f047087cee368dc8253",
+  "grading_log_sha256": "1a8f5235c392ae5fed92fb250c34abb6ffba989c91c9d09058ef5d7dcd95dbcf",
+  "trial_sha256": "f17f59a9295236c34b05c70f748c1a115836b4d513ca151ce3b32edb2b78781f",
+  "started_at": "2026-12-26T17:02:44.609650Z",
+  "finished_at": "2026-12-26T17:24:42.734054Z"
+}

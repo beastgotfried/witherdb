@@ -6,6 +6,13 @@ Run them from a checkout. Keep generated runtimes, task copies, and results outs
 this repository. Both drivers finish after finite configured work; neither runs a
 background monitoring loop.
 
+## Harbor: one concurrent M008 swarm
+
+Use the [fork adapter](https://github.com/beastgotfried/harbor/tree/4b04cf52c2e7b83b3bdfa4ab18303d50134edd6f/adapters/witherdb_m008) for the protected go-zero trial.
+The adapter requires a separate staged SWE-Milestone release and dedicated Docker resources.
+Its default control uses no inference. The live option starts 20 paid Pi sessions.
+Read the [results and limits](../docs/reports/harbor-go-zero-m008-53be4ef/README.md) before interpreting the score.
+
 ## Authenticated daemon load
 
 Build the real CLI and let it start a daemon in a disposable private directory:
