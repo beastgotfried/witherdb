@@ -41,6 +41,14 @@ func (a AgentEvent) Validate() error {
 		}
 		switch e.FailureClass {
 		case "", "assertion", "compile", "lint":
+		case "timeout":
+			if !failed || e.ExitCode != nil || e.ToolName != "bash" {
+				return errors.New("invalid Pi timeout")
+			}
+		case "empty_suite":
+			if !failed || e.ExitCode == nil || *e.ExitCode != 1 || e.ToolName != "bash" {
+				return errors.New("invalid Pi empty suite")
+			}
 		default:
 			return errors.New("invalid Pi failure class")
 		}

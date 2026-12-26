@@ -269,6 +269,20 @@ func piOutcome(m map[string]any, e *Event) error {
 	if !ok || len(indicators) > 8 {
 		return nil
 	}
+	if len(indicators) == 1 {
+		switch indicators[0] {
+		case "host_timeout":
+			if e.ExitCode == nil && failed != nil && *failed {
+				e.FailureClass = "timeout"
+			}
+			return nil
+		case "empty_suite":
+			if e.ExitCode != nil && *e.ExitCode == 1 {
+				e.FailureClass = "empty_suite"
+			}
+			return nil
+		}
+	}
 	flags := map[string]bool{}
 	for _, raw := range indicators {
 		s, ok := raw.(string)

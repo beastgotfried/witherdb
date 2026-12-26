@@ -5,7 +5,8 @@ go 1.23
 require (
 	github.com/jackc/pgx/v5 v5.7.2
 	golang.org/x/sync v0.10.0
-	golang.org/x/sys v0.29.0
+	golang.org/x/sys v0.30.0
+	mvdan.cc/sh/v3 v3.11.0
 )
 
 require (

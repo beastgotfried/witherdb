@@ -46,7 +46,7 @@ async function start(cwd, name) {
         const command = next;
         next = undefined;
         if (!command) contexts.push(context.messages.findLast(m => m.role === 'toolResult'));
-        const message = {role: 'assistant', content: command ? [{type:'toolCall', id: `tool-${++id}`, name:'bash', arguments:{command}}] : [{type:'text', text:'Done'}],
+        const message = {role: 'assistant', content: command ? [{type:'toolCall', id: `tool-${++id}`, name:'bash', arguments:command}] : [{type:'text', text:'Done'}],
             api:selected.api, provider:selected.provider, model:selected.id, stopReason:command?'toolUse':'stop', timestamp:Date.now(),
             usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
         const stream = ai.createAssistantMessageEventStream();
@@ -55,9 +55,9 @@ async function start(cwd, name) {
     };
     await session.bindExtensions({onError: e => errors.push(e.event)});
     const branch = cli(cwd,'session','list').find(s=>s.session_id===session.sessionManager.getSessionId()).branch;
-    return {close: () => runtime.dispose(), branch, async check(command, expected, code, verified=true) {
+    return {close: () => runtime.dispose(), branch, async check(command, expected, code, verified=true, timeout) {
         const before = shells.length, posts = results.length;
-        next = command;
+        next = timeout ? {command,timeout} : {command};
         await session.prompt('Check the local fixture.');
         assert.deepEqual(errors, []);
         const last = contexts.at(-1);
@@ -73,12 +73,15 @@ async function start(cwd, name) {
             assert.match(text,/Verified Pi failure/);
             assert.ok(text.includes(pre.receipt_id));
         } else {
-            assert.equal(results.at(-1).structuredContent.exit_code,code);
+            assert.equal(results.at(-1).structuredContent?.exit_code,code);
             if (code && verified) assert.match(text,/Confirmed compile failure/);
             if (!verified) assert.doesNotMatch(text,/Confirmed compile failure/);
-            if (expected==='soft_warn') assert.match(text,/Prior failure/);
+            if (expected==='soft_warn') {
+                assert.match(text,/Prior failure/);
+                assert.equal(last.content.filter(c=>c.text?.startsWith('[witherDB]')).length,1);
+            }
         }
-        return pre;
+        return {...pre,text};
     }};
 }
 
@@ -132,9 +135,43 @@ try {
     await x.check('sleep 0','allow',0,false);
     await x.check('sleep 0','allow',0,false);
 } finally { await x.close(); }
+const work=join(root,'guidance');
+mkdirSync(work);
+writeFileSync(join(work,'package.json'),JSON.stringify({scripts:{
+    test:'node empty.cjs',build:'tsc --noEmit',submit:'node submit.cjs'
+}}));
+writeFileSync(join(work,'tsconfig.json'),'{"files":["main.ts"]}');
+writeFileSync(join(work,'main.ts'),'const n:number="wrong";');
+writeFileSync(join(work,'empty.cjs'),'console.error("No test files found, exiting with code 1");process.exit(1);');
+writeFileSync(join(work,'submit.cjs'),'const fs=require("node:fs");const outside="../attempted";if(!fs.existsSync(outside)){fs.writeFileSync(outside,"yes");process.exit(1)}');
+cli(work,'project','add','.');
+const owner=await start(work,'guidance-owner'),peer=await start(work,'guidance-peer');
+try {
+    const cmd='cd . && npm run submit';
+    const initial=await owner.check(cmd,'allow',1,false);
+    assert.match(initial.text,/\[witherDB\] Observed .*submit.*Receipt:/);
+    assert.equal(initial.state_fp,'');
+    await peer.check(cmd,'allow',0,false);
+    await owner.check('npm run build','allow',2,false);
+    await owner.check(cmd,'soft_warn',0,false);
+    await owner.check(cmd,'allow',0,false);
+    writeFileSync(join(work,'main.ts'),'const n:number=2;');
+    await owner.check('npm run build','allow',0,false);
+    const empty=await owner.check('npm test','allow',1,false);
+    assert.match(empty.text,/\[witherDB\].*No test files found\. Check test discovery/);
+    await owner.check('npm test','soft_warn',1,false);
+    const delay='sleep 3';
+    const timed=await owner.check(delay,'allow',undefined,false,1);
+    assert.match(timed.text,/\[witherDB\].*timed out/);
+    await owner.check(delay,'soft_warn',undefined,false,1);
+    const results=cli(work,'events','--branch',owner.branch,'--limit','50').filter(e=>e.type==='tool_result');
+    assert.equal(results.filter(e=>e.payload.failure_class==='timeout' && e.payload.exit_code===null).length,2);
+    assert.equal(results.filter(e=>e.payload.failure_class==='empty_suite').length,2);
+    assert.ok(results.every(e=>!e.payload.paired));
+} finally {await owner.close();await peer.close();}
 const stats=cli(root,'daemon','stats');
 assert.equal(stats.live_leases,0);
 assert.equal(stats.degraded+stats.overloaded,0);
 assert.equal(stats.hard_blocks,2*cases.length);
-assert.equal(stats.observed,2*cases.length+4);
-assert.equal(stats.soft_warnings,1);
+assert.equal(stats.observed,2*cases.length+14);
+assert.equal(stats.soft_warnings,4);

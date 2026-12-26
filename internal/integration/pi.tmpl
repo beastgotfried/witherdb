@@ -42,6 +42,12 @@ const goDiagnostic = /^(?!\/|\.\.\/)[^\s:]+\.go:\d+:\d+: (?:syntax error:|undefi
 function failureIndicators(event) {
   if (event.isError !== true && ![event.structuredContent, event.details].some((v) =>
     [v?.exit_code, v?.exitCode].some((n) => Number.isInteger(n) && n > 0 && n <= 255))) return [];
+  // Pi appends this status to a thrown timeout, not a process exit.
+  if (event.isError === true && ![event.structuredContent, event.details].some(v => v?.exit_code != null || v?.exitCode != null)) {
+    const tail = Array.isArray(event.content) ? event.content.at(-1)?.text : undefined;
+    if (event.details?.timedOut === true || (typeof tail === "string" &&
+        /(?:^|\n)Command timed out after [0-9]+(?:\.[0-9]+)? seconds(?:\. The shell exited [^\n]+)?\s*$/.test(tail.slice(-512)))) return ["host_timeout"];
+  }
   if (event.structuredContent?.truncated || event.details?.truncation?.truncated) return ["incomplete"];
   const parts = event.content;
   if (!Array.isArray(parts) || parts.length > 32) return ["incomplete"];
@@ -53,6 +59,8 @@ function failureIndicators(event) {
   }
   text = text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
   const command = typeof event.input?.command === "string" ? event.input.command : "";
+  if (/^No test files found(?:, exiting with code 1)?\s*$/mi.test(text) &&
+      /(?:^|[\s;&|])(?:vitest|npm\s+(?:run\s+)?test)(?:\s|$)/.test(command)) return ["empty_suite"];
   const compiler = /^\s*(?:gofmt|go\s+(?:build|test)|(?:\.\/)?(?:node_modules\/\.bin\/)?tsc|python3?(?:\s+-(?:I|S|B))*\s+-m\s+py_compile)(?:\s|$)/.test(command);
   if (compiler) {
     // Diagnostic paths and symbol names can contain words such as "network".
@@ -150,7 +158,10 @@ export default function (pi) {
     st.tools.delete(event.toolCallId);
     const response = await request(st, event.isError === true ? "failure" : "post", payload(event, st));
     if (st.closing || active !== st) return;
-    const feedback = [...new Set([warning, message(response.warning), message(response.feedback)].filter(Boolean))];
+    const result = message(response.feedback);
+    const prior = warning.startsWith("Prior failure") && result ? "" : warning;
+    // A retry result supersedes its advisory, not a separate transport warning.
+    const feedback = [...new Set([prior, message(response.warning), result].filter(Boolean))];
     for (const text of feedback) if (text !== warning) notify(ctx, text);
     const content = [...event.content];
     for (const text of feedback) {

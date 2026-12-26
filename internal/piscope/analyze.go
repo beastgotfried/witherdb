@@ -39,6 +39,14 @@ const (
 // independent, understood pytest switches may be reordered; target order,
 // executable spelling, and every other understood argument remain significant.
 func Analyze(action string) Plan {
+	p := directPlan(action)
+	if !p.Eligible && len(action) > 0 && (p.Tool == "shell" || strings.ContainsAny(action, ";&|\n")) {
+		return operationalPlan(action, p)
+	}
+	return p
+}
+
+func directPlan(action string) Plan {
 	sum := sha256.Sum256([]byte(action))
 	p := Plan{Tool: "shell", Canonical: "pi-exact-v1:" + hex.EncodeToString(sum[:]), Summary: "shell action"}
 	if len(action) == 0 || len(action) > 65536 {

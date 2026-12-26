@@ -57,7 +57,7 @@ func normalize(r Record) (Record, error) {
 		return Record{}, ErrInvalid
 	}
 	switch r.Tool {
-	case "test", "build", "lint", "shell", "other":
+	case "test", "build", "lint", "shell", "other", "submit":
 	default:
 		return Record{}, ErrInvalid
 	}

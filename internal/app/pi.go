@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -110,6 +109,10 @@ func (f *piFlights) finish(key, owner string) {
 type piEvidence struct {
 	plan                piscope.Plan
 	class, state, exact string
+	advisory            string
+	matched             bool
+	warned              string
+	previous            string
 }
 
 type piVerdict struct {
@@ -157,16 +160,22 @@ func (s *Service) piTool(ctx context.Context, p Project, a AgentEvent, q Request
 		}
 		return d, err
 	}
-	if e.FailureClass != "" {
-		q.Evidence = fmt.Sprintf("%s failure; %s", e.FailureClass, e.Evidence)
+	if q.Failed || q.ExitCode != nil && *q.ExitCode != 0 {
+		q.Evidence = piDiagnostic(e.FailureClass, q.ExitCode)
+		if plan.Tool != "shell" || q.ExitCode == nil {
+			q.pi.advisory = piscope.AdvisorySnapshot(ctx, p.Root, p.Dir)
+		}
 	}
 	r, err := s.record(ctx, p, q, false)
 	if err != nil {
 		return Unavailable(), err
 	}
 	d := hooks.Response{Decision: hooks.Allow}
-	if r.ReceiptID != "" {
-		d.Reason = "Observed " + plan.Summary + " failure. Inspect the result and change the failing input before retrying. Receipt: " + r.ReceiptID
+	if r.ReceiptID != "" && !r.Duplicate {
+		d.Reason = "Observed " + plan.Summary + " failure. " + piAdvice(e.FailureClass, plan.Tool) + " Receipt: " + r.ReceiptID
+		if q.pi.warned != "" {
+			d.Reason = "Prior failure. This attempt also failed. " + piAdvice(e.FailureClass, plan.Tool) + " Receipt: " + r.ReceiptID
+		}
 		if r.verifiedPi {
 			d.Reason = "Confirmed " + e.FailureClass + " failure in " + plan.Summary + ". Change the failing input before retrying. Receipt: " + r.ReceiptID
 		}
@@ -214,8 +223,12 @@ func (s *Service) piCheck(ctx context.Context, p Project, q Request, fp, key str
 		if err != nil {
 			return Unavailable(), err
 		}
+		q.pi.previous = r.ID
 		if r.ID != "" {
-			d = hooks.Response{Decision: hooks.SoftWarn, ReceiptID: r.ID, Reason: "Prior failure; execution state or diagnostic evidence is incomplete. Check the inputs before retrying.", Evidence: r.Evidence, Freshness: gate.Unknown}
+			d, err = s.piWarning(ctx, p, q, r)
+			if err != nil {
+				return Unavailable(), err
+			}
 		}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -246,7 +259,7 @@ func (s *Service) piCheck(ctx context.Context, p Project, q Request, fp, key str
 			return Unavailable(), err
 		}
 	}
-	fields := map[string]any{"action_fp": fp, "exact_fp": q.pi.exact, "attempt": q.EventID, "summary": q.pi.plan.Summary, "family": q.pi.plan.Family, "state_fp": q.pi.state, "decision": d.Decision, "receipt_id": d.ReceiptID, "override_reason": gate.Redact(q.Override, 512)}
+	fields := map[string]any{"action_fp": fp, "exact_fp": q.pi.exact, "attempt": q.EventID, "summary": q.pi.plan.Summary, "family": q.pi.plan.Family, "state_fp": q.pi.state, "previous_receipt": q.pi.previous, "decision": d.Decision, "receipt_id": d.ReceiptID, "override_reason": gate.Redact(q.Override, 512)}
 	if err = event(ctx, tx, p, q, randomID(), "pre_tool", "operational", fields); err != nil {
 		return Unavailable(), err
 	}
@@ -261,8 +274,8 @@ func pairPi(ctx context.Context, tx *sql.Tx, p Project, q Request, fp string) (b
 		return false, nil
 	}
 	var decision, prior, exact string
-	err := tx.QueryRowContext(ctx, `SELECT payload->>'decision',COALESCE(payload->>'state_fp',''),COALESCE(payload->>'exact_fp','') FROM event_log
- WHERE project_id=$1 AND branch=$2 AND host='pi' AND event_type='pre_tool' AND worktree_path=$3 AND payload->>'attempt'=$4 AND payload->>'action_fp'=$5 AND occurred_at>clock_timestamp()-interval '24 hours' ORDER BY occurred_at DESC LIMIT 1`, p.ID, p.Branch, p.worktreeID(), q.EventID, fp).Scan(&decision, &prior, &exact)
+	err := tx.QueryRowContext(ctx, `SELECT payload->>'decision',COALESCE(payload->>'state_fp',''),COALESCE(payload->>'exact_fp',''),COALESCE(payload->>'receipt_id',''),COALESCE(payload->>'previous_receipt','') FROM event_log
+ WHERE project_id=$1 AND branch=$2 AND host='pi' AND event_type='pre_tool' AND worktree_path=$3 AND payload->>'attempt'=$4 AND payload->>'action_fp'=$5 AND occurred_at>clock_timestamp()-interval '24 hours' ORDER BY occurred_at DESC LIMIT 1`, p.ID, p.Branch, p.worktreeID(), q.EventID, fp).Scan(&decision, &prior, &exact, &q.pi.warned, &q.pi.previous)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -272,7 +285,11 @@ func pairPi(ctx context.Context, tx *sql.Tx, p Project, q Request, fp string) (b
 	if decision == string(hooks.HardBlock) {
 		return false, errors.New("Pi result follows denied execution")
 	}
-	return prior != "" && prior == q.pi.state && exact == q.pi.exact && (decision == string(hooks.Allow) || decision == string(hooks.SoftWarn)), nil
+	q.pi.matched = exact == q.pi.exact && (decision == string(hooks.Allow) || decision == string(hooks.SoftWarn))
+	if !q.pi.matched || decision != string(hooks.SoftWarn) {
+		q.pi.warned = ""
+	}
+	return prior != "" && prior == q.pi.state && q.pi.matched, nil
 }
 
 func (q Request) strongPiFailure() bool {

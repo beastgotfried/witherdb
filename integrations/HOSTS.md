@@ -249,8 +249,25 @@ A change after the last sample can escape detection. A timeout, missing evidence
 - **TypeScript:** The snapshot includes configuration and package metadata. Local executable and documentation links must resolve to regular files inside the tree. External declaration paths, unsupported source directives, plugins and JavaScript checks prevent a veto.
 - **Coordination:** A shared verdict lasts at most five minutes. A concurrent caller can wait up to 1.6 seconds for an outcome. An active command alone cannot justify denial. Use `witherdb override` on the active branch for one intentional retry.
 
+### Operational guidance without a veto
+
+Pi uses a separate Bash syntax parser for commands outside the simple argument grammar.
+It recognizes literal verification steps in pipelines, command lists and selected wrappers. It never evaluates the command.
+Examples include `gofmt -w a.go && go test ./...`, `cd /app && npm run submit`, and `npx tsc --noEmit`.
+The label describes a step in the command, not the cause of the exit. The full command retains its exact private identity.
+
+- A typed failure can create a private, unverified receipt. A generic nonzero exit alone remains an event, not a veto.
+- A missing exit code does not establish a timeout. Pi must report a timeout status with a tool error and no exit code.
+- A test discovery message with exit 1 can indicate an empty suite. It does not establish a failing assertion.
+- A warning requires the same branch, worktree, exact command and directory. It expires after five minutes.
+- The advisory digest compares local bytes after the failure and before a retry. It excludes Git metadata and dependency directories named `node_modules`.
+- A changed or unavailable digest suppresses this warning. The advisory digest cannot authorize a hard block.
+- A matching zero exit clears the prior private warning. Shared verified verdicts still require the stronger state checks above.
+- Pi appends feedback to the tool result. The next model request sees it, not the request that proposed the action.
+- A repeated failure replaces the prior guidance in the result. A successful retry still shows the historical warning once.
+
 For the optional native test, set `WITHERDB_TEST_DATABASE_URL` to a disposable PostgreSQL database.
-Configure the [trusted parser paths](../docs/SEARCH.md#parser-setup). The test requires Go, Bash, Node, Python 3 and TypeScript.
+Configure the [trusted parser paths](../docs/SEARCH.md#parser-setup). The test requires Go, Bash, Node, npm, Python 3 and TypeScript.
 The Go JSON fixture runs on Go 1.25 or later. Older Go releases can lack the required build events.
 Set `WITHERDB_PI_SDK` to the installed Pi 1.10.0 package. Use an npm TypeScript installation with its standard `.bin/tsc`.
 Set `PISCOPE_TEST_TYPESCRIPT` to its package directory and `PISCOPE_TEST_NODE` to the Node executable.

@@ -22,10 +22,14 @@ func TestNativePiCompilerRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("native Pi checks require npm alongside Node")
+	}
 	tsc := filepath.Join(filepath.Dir(compiler), "..", "..", ".bin")
-	dirs := []string{tsc, filepath.Dir(node), filepath.Dir(goBin), "/usr/bin", "/bin"}
+	dirs := []string{tsc, filepath.Dir(node), filepath.Dir(goBin), filepath.Dir(npm), "/usr/bin", "/bin"}
 	env := []string{"WITHERDB_PI_SDK=" + sdk, "WITHER_BIN=" + binary, "WITHERDB_CODEINDEX_NODE=" + node, "WITHERDB_CODEINDEX_TYPESCRIPT=" + compiler,
-		"PATH=" + strings.Join(dirs, ":"), "HOME=" + root, "SHELL=/bin/bash", "TMPDIR=" + root, "GOPATH=" + filepath.Join(root, "gopath"), "GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off", "CGO_ENABLED=0", "GOCACHE=" + filepath.Join(root, "cache")}
+		"PATH=" + strings.Join(dirs, ":"), "HOME=" + root, "SHELL=/bin/bash", "TMPDIR=" + root, "GOPATH=" + filepath.Join(root, "gopath"), "npm_config_offline=true", "npm_config_update_notifier=false", "GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local", "GOPROXY=off", "CGO_ENABLED=0", "GOCACHE=" + filepath.Join(root, "cache")}
 	for _, pair := range settings {
 		if strings.HasPrefix(pair, "WITHERDB_DATABASE_URL=") || strings.HasPrefix(pair, "WITHERDB_RUNTIME_DIR=") {
 			env = append(env, pair)

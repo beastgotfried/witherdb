@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/beastgotfried/witherdb/internal/gate"
@@ -38,14 +37,8 @@ func QueuePi(ctx context.Context, dir string, a AgentEvent) error {
 		return err
 	}
 	r.Exact = gate.Fingerprint(q.Kind, p.Dir, e.Action)
-	if q.ExitCode != nil {
-		r.Evidence = fmt.Sprintf("host reported exit code %d", *q.ExitCode)
-	} else if q.Failed {
-		r.Evidence = "host reported tool failure"
-	}
-	switch e.FailureClass {
-	case "assertion", "compile", "lint":
-		r.Evidence = e.FailureClass + " failure; " + r.Evidence
+	if q.Failed || q.ExitCode != nil {
+		r.Evidence = piDiagnostic(e.FailureClass, q.ExitCode)
 	}
 	return pispool.Enqueue(ctx, dir, r)
 }
@@ -86,7 +79,7 @@ func (s *Service) replayPi(ctx context.Context, r pispool.Record) error {
 	}
 	result := toolOutcome(r.ExitCode, r.Failed, r.Succeeded)
 	verification := r.Tool == "test" || r.Tool == "build" || r.Tool == "lint"
-	failure := verification && result == "failed"
+	failure := (verification || r.Tool == "submit" || r.Tool == "shell" && r.ExitCode == nil) && result == "failed"
 	identity, _ := json.Marshal([]any{r.WorktreeID, r.Branch, r.Fingerprint, r.Exact, r.Kind, r.Tool, result, r.ExitCode, r.Evidence})
 	row, err := tx.ExecContext(ctx, `INSERT INTO action_attempts(project_id,branch,event_id,action_fp,request_hash,kind,result,exit_code) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, r.ProjectID, r.Branch, r.EventID, r.Fingerprint, gate.Digest(identity), r.Kind, result, r.ExitCode)
 	if err != nil {

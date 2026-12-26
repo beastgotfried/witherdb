@@ -82,9 +82,10 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		result = "rejected"
 	}
 	verification := q.Observed && (q.Tool == "test" || q.Tool == "build" || q.Tool == "lint")
-	failure := rejected || (verification && ((q.ExitCode != nil && *q.ExitCode != 0) || q.Failed))
+	operational := q.pi != nil && (q.Tool == "submit" || q.Tool == "shell" && q.ExitCode == nil)
+	failure := rejected || (verification || operational) && result == "failed"
 	evidence := ""
-	if failure || !q.Observed {
+	if failure || !q.Observed || q.pi != nil && result == "failed" {
 		evidence = gate.Redact(q.Evidence, 512)
 		if failure && evidence == "" && q.Failed {
 			evidence = "host reported tool failure"
@@ -177,6 +178,8 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		payload["exact_fp"] = q.pi.exact
 		payload["family"] = q.pi.plan.Family
 		payload["failure_class"] = q.pi.class
+		payload["advisory_fp"] = q.pi.advisory
+		payload["matched_pre"] = q.pi.matched
 		payload["state_fp"] = q.pi.state
 		payload["paired"] = paired
 	}
@@ -188,7 +191,7 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 			return Recorded{}, err
 		}
 	}
-	if verification && result == "succeeded" && q.ExitCode != nil {
+	if (verification || q.pi != nil && q.pi.previous != "") && result == "succeeded" && q.ExitCode != nil {
 		if _, err = tx.ExecContext(ctx, "SELECT 1 FROM projects WHERE id=$1 FOR NO KEY UPDATE", p.ID); err != nil {
 			return Recorded{}, err
 		}
@@ -196,7 +199,9 @@ func (s *Service) record(ctx context.Context, p Project, q Request, rejected boo
 		if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
 			return Recorded{}, lookupErr
 		}
-		if lookupErr == nil && prior.Kind == "FAILURE_RECEIPT" && (len(files) > 0 && maps.Equal(prior.Files, files) || q.pi != nil && paired) {
+		// A weak success can clear only the branch-local warning it supersedes.
+		weak := q.pi != nil && q.pi.matched && !prior.Verified && prior.Branch == p.Branch && q.pi.previous == prior.Source
+		if lookupErr == nil && prior.Kind == "FAILURE_RECEIPT" && (len(files) > 0 && maps.Equal(prior.Files, files) || paired || weak) {
 			prior.Kind = "RESOLVED"
 			prior.Text = ""
 			prior.Source = id
