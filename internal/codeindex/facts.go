@@ -39,6 +39,7 @@ type facts struct {
 	Imports      []string      `json:"imports,omitempty"`
 	Dependencies []dependency  `json:"dependencies,omitempty"`
 	Exports      []string      `json:"exports,omitempty"`
+	Signals      []string      `json:"signals,omitempty"`
 	Partial      bool          `json:"partial"`
 	// Unavailable facts are published as file-only fallbacks and retried on Sync.
 	Unavailable bool `json:"unavailable,omitempty"`

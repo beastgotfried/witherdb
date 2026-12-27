@@ -217,6 +217,27 @@ must be removed manually after confirming that no installer is running. Atomic
 renames protect individual writes; this is not a power-loss durability guarantee
 for an entire directory.
 
+## Optional Pi approach notices
+
+Use a dedicated daemon for one cooperating group. Set these variables before daemon startup:
+
+- `WITHERDB_SWARM_DIR`: canonical absolute parent of the group’s sibling worktrees
+- `WITHERDB_SWARM_MODE`: `explore`, `early`, or `verify`
+
+The default is off. Do not include unrelated worktrees under this parent.
+The daemon compares active Pi worktrees with the same project and Git base.
+It uses recent TypeScript call patterns that the base lacks.
+It counts each peer worktree once. It does not share paths, code, identifiers, commands, receipts or notes.
+The signal describes a previous scan. It does not establish semantic equivalence or failure.
+
+`explore` needs three peers with the same pair of calls. `early` needs one.
+`verify` uses three peers and suggests an independent boundary check.
+The daemon can append one notice per lease to a later tool result without other feedback.
+The decision stays `allow`. The next model request can see the notice.
+`daemon stats` counts notices as `approach_notices`, not as vetoes or proof of model delivery.
+The daemon discards samples after two minutes or a new potential edit.
+Missing syntax facts and incomplete scans do not authorize a notice.
+
 <a id="native-pi-1100-retry-checks-schema-16"></a>
 ## Native Pi 1.10.0 retry checks (schema 18)
 

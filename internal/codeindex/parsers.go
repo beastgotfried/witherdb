@@ -105,7 +105,7 @@ func (p *parsers) version(name string) string {
 		if strings.HasSuffix(name, ".tsx") {
 			dialect = "tsx"
 		}
-		return parserVersion + ":" + dialect + ":" + p.tsID
+		return parserVersion + ":calls-v1:" + dialect + ":" + p.tsID
 	default:
 		return parserVersion
 	}
@@ -265,6 +265,16 @@ func sanitizeFacts(f facts, size int) facts {
 	}
 	f.Imports = clean(f.Imports, 128)
 	f.Exports = clean(f.Exports, 10000)
+	signals := f.Signals[:0]
+	for i, signal := range f.Signals {
+		if i >= 13 || !approachSignal(signal) {
+			f.Partial = true
+			continue
+		}
+		signals = append(signals, signal)
+	}
+	sort.Strings(signals)
+	f.Signals = compact(signals)
 	deps := f.Dependencies[:0]
 	for i, d := range f.Dependencies {
 		if i >= 128 || len(clean([]string{d.Module}, 1)) == 0 {

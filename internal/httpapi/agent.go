@@ -135,6 +135,10 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	if status == "overloaded" {
 		return app.Unavailable(), nil
 	}
+	var sample approach
+	if input.Host == "pi" && (input.Phase == "post" || input.Phase == "failure") && (e.ToolName == "read" || e.ToolName == "edit" || e.ToolName == "write" || e.ToolName == "bash") {
+		sample = a.beginApproach(key, id, e.ToolName != "read")
+	}
 	ready := false
 	if status == "reused" {
 		ready, err = a.service.RenewRun(ctx, p, id, e.PiStarted)
@@ -165,6 +169,7 @@ func (a *API) route(ctx context.Context, input app.AgentEvent) (hooks.Response, 
 	}
 	if err == nil && input.Phase != "pre" {
 		a.observed.Add(1)
+		d = a.approachResult(key, id, d, sample)
 		// Bash can create, remove or rename files even on a failed exit.
 		if a.refresh != nil && (len(e.Files) > 0 || input.Host == "pi" && e.ToolName == "bash") {
 			a.refresh(p)

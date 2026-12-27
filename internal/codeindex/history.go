@@ -55,8 +55,13 @@ func publishRevision(ctx context.Context, tx *sql.Tx, project, root, commit stri
 		}
 	}
 	if len(names) == 0 && report.Generation != 1 {
-		var exists bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM code_revisions WHERE project=$1 AND root=$2)`, project, root).Scan(&exists); err != nil || exists {
+		var previousPartial bool
+		var previousBase string
+		err := tx.QueryRowContext(ctx, `SELECT partial,base_commit FROM code_revisions WHERE project=$1 AND root=$2 ORDER BY generation DESC LIMIT 1`, project, root).Scan(&previousPartial, &previousBase)
+		if err == nil && previousPartial == report.Partial && previousBase == commit {
+			return nil
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 	}

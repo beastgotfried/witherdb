@@ -95,6 +95,7 @@ integer `line` and `column`.
 The default limit is 10. The maximum is 100. Each revision has counts and up to 64 hashed path IDs with before and after hashes.
 A missing hash indicates an addition or removal from the index. A rename produces two changes.
 A partial revision can include skipped files. The index omits Git-ignored untracked files. The gate checks inputs separately.
+A change to the Git base or scan completeness can create a revision without file changes.
 History represents published snapshots, not each disk write. Concurrent edits can appear in the same revision.
 Pi pre-tool and result events include the most recent published `index_generation` when available. They do not wait for an index refresh.
 

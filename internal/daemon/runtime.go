@@ -28,6 +28,7 @@ func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 	ctx, stop := context.WithCancel(parent)
 	pending := newRefreshQueue(1024)
 	api.Enable(service, pending.add)
+	swarm := api.EnableSwarm(os.Getenv("WITHERDB_SWARM_DIR"), os.Getenv("WITHERDB_SWARM_MODE"))
 	indexed := make(chan struct{})
 	go func() {
 		defer close(indexed)
@@ -38,9 +39,19 @@ func attach(parent context.Context, api *httpapi.API, raw, dir string) func() {
 			case root := <-pending.roots:
 				p := pending.take(root)
 				job, cancel := context.WithTimeout(ctx, 90*time.Second)
+				started := time.Now()
 				local, err := app.Locate(job, root, "")
+				var base string
+				var signals []string
 				if err == nil && local.Root == root && local.ID == p.ID {
-					_, err = codeindex.Sync(job, db, p.ID, root)
+					var report codeindex.Report
+					report, err = codeindex.Sync(job, db, p.ID, root)
+					if swarm && err == nil && !report.Partial {
+						base, signals, _ = codeindex.Approach(job, db, p.ID, root, report.Generation)
+					}
+				}
+				if swarm {
+					api.PublishApproach(p.ID, root, started, base, signals)
 				}
 				cancel()
 				if errors.Is(err, codeindex.ErrChanged) {

@@ -29,6 +29,7 @@ type sessionIdentity struct {
 }
 
 type lease struct {
+	approach
 	id      string
 	root    string
 	expires time.Time

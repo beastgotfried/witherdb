@@ -40,6 +40,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 type API struct {
+	swarmDir, swarmMode string
+	approachNotices     atomic.Uint64
+
 	token        string
 	work         chan struct{}
 	leases       leaseRegistry
@@ -95,6 +98,8 @@ func (a *API) registerHooks(mux *http.ServeMux) {
 }
 
 type Stats struct {
+	ApproachNotices uint64 `json:"approach_notices"`
+
 	LiveLeases     int    `json:"live_leases"`
 	Observed       uint64 `json:"observed"`
 	Degraded       uint64 `json:"degraded"`
@@ -118,7 +123,7 @@ func (a *API) ReplayStats(n int, err error) {
 }
 
 func (a *API) Stats() Stats {
-	v := Stats{LiveLeases: a.leases.live(), Observed: a.observed.Load(), Overload: a.overload.Load(), Degraded: a.degraded.Load(), Denied: a.denied.Load(), Warnings: a.warnings.Load()}
+	v := Stats{ApproachNotices: a.approachNotices.Load(), LiveLeases: a.leases.live(), Observed: a.observed.Load(), Overload: a.overload.Load(), Degraded: a.degraded.Load(), Denied: a.denied.Load(), Warnings: a.warnings.Load()}
 	if a.service != nil {
 		v.CacheHits, v.CacheMisses = a.service.CacheStats()
 		v.PiWaits = a.service.PiWaits()
