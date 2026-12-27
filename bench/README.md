@@ -1,7 +1,7 @@
 # Local reproducible exercises
 
-These tools use the Python standard library. They do not download datasets,
-launch hosted agents, read the user's agent configuration, or fabricate scores.
+The load and comparison tools use the Python standard library. They do not download datasets,
+launch hosted agents by default, read the user's agent configuration, or fabricate scores.
 Run them from a checkout. Keep generated runtimes, task copies, and results outside
 this repository. Both drivers finish after finite configured work; neither runs a
 background monitoring loop.
@@ -11,6 +11,55 @@ background monitoring loop.
 The [React adapter](https://github.com/beastgotfried/harbor/tree/7edd050918e5bde28b1eafa716f69bebe59f3457/adapters/witherdb_react) requires an offline compiler veto and a separate verifier check before paid inference.
 It uses one group of 20 writers with a combined eight-CPU quota.
 See the [trial results and evidence](../docs/reports/harbor-react-lead-form-eaebe72/README.md) for the control and live counts.
+
+### Supervised React improvement loop
+
+Use [the controlled adapter](https://github.com/beastgotfried/harbor/tree/88fd6794f3d3cb6afb6b09d6d2d914e4c6443c70/adapters/witherdb_react) and its private stage on macOS.
+Follow its environment setup. Use the same CLI and adapter for the whole campaign.
+Use a new private directory outside the checkouts. These commands do not start a trial:
+
+```sh
+CAMPAIGN=$(mktemp -d "$HOME/withercampaign.XXXXXXXX")
+python3 -B bench/react_loop.py "$CAMPAIGN"
+```
+
+**Warning: The next command can start 20 paid agents after a successful offline control.**
+The command starts at most one swarm. It does not replace failed writers.
+
+```sh
+python3 -B bench/react_loop.py "$CAMPAIGN" --launch-one "$HARBOR"
+```
+
+Run `touch "$CAMPAIGN/STOP"` to stop the controller and prevent the next launch.
+The per-trial guard uses the same stop file. A stop does not reverse charges.
+Keep all trial data private. Never remove a launch lock or repeat an interrupted trial.
+Inspect `control.log` and `live.log` in the policy directory if a step fails.
+
+The first directory is `probe` (policy `explore`). Each experiment has a new control and a new database.
+After a trial, inspect the frozen archives. Compare implementation choices, not endpoint names, file splits or hashes.
+Record the review in the policy directory as `review.json`. Use the trial ID from `live.lock`.
+Use `{"trial":"react-…","axis":"none","examples":[]}` if the review finds no material difference.
+Otherwise, select one shared axis: `transport`, `transaction`, or `recovery`. Give two examples:
+
+```json
+{"trial":"react-0123456789ab","axis":"transaction","examples":[
+  {"lane":"s02","path":"src/store.ts","line":52,"strategy":"Rollback from a memory snapshot"},
+  {"lane":"s11","path":"src/persist.ts","line":71,"strategy":"Replay a durable journal"}
+]}
+```
+
+The audit checks two distinct submissions and source positions. It cannot certify the reviewer’s interpretation.
+The review never enters a writer or the verifier. Only the peer-selected patch receives a score.
+Run the audit again. Use the same launch command only if the audit selects a new policy.
+
+- Start with the prior 166/167 result and no confirmed alternative as the baseline.
+- Stop at 167/167, at least one delivered overlap notice during implementation, and a reviewed alternative in the same swarm.
+- Pause on fewer passes, incomplete evidence, any provider error, or two consecutive results without progress.
+- If fewer than ten writers receive notices, try `early` with a one-peer threshold. Otherwise try `verify` to emphasize independent checks.
+- Never repeat a policy. Stop when no applicable policy remains. At most three swarms can run.
+
+The loop adjusts the notice policy. It does not edit its own code, the prompt, the submitted files or the verifier.
+It makes no causal claim from one run. Catalog cost estimates are not invoices.
 
 ## Harbor: one concurrent M008 swarm
 
